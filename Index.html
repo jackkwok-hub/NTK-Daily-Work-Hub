@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NTK Daily Work Hub</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/mhchem.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="if(window._msRerenderMath)window._msRerenderMath()"></script>
   <style>
     :root {
       --ntk-red: #A60B2B;
@@ -487,7 +491,112 @@
       .workspace, .summary-grid { grid-template-columns: 1fr; }
       .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
+    /* ==================== TAB 8: MATERIAL STUDIO ==================== */
+    @import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap');
+
+    .ms-studio-wrap { display: flex; height: calc(100vh - 68px); min-height: 620px; overflow: hidden; background: #e5e7eb; }
+    .ms-editor-pane { width: 440px; min-width: 360px; max-width: 480px; background: #fff; border-right: 1px solid #d1d5db; display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0; }
+    .ms-ctx-box { padding: 12px 14px; border-bottom: 1px solid #e5e7eb; background: #f9fafb; overflow-y: auto; max-height: 365px; flex-shrink: 0; }
+    .ms-ctx-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 8px; }
+    .ms-ctx-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #4b5563; }
+    .ms-row { display: flex; gap: 6px; margin-bottom: 7px; align-items: center; }
+    .ms-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 7px; }
+    .ms-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+    .ms-field label { display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; color: #6b7280; margin-bottom: 2px; }
+    .ms-field input, .ms-field select, .ms-select { width: 100%; border: 1px solid #d1d5db; border-radius: 5px; padding: 5px 7px; font-size: 12px; background: #fff; color: #111827; }
+    .ms-mode-btn { font-size: 11px; font-weight: 600; padding: 5px 6px; border-radius: 5px; border: 1px solid #d1d5db; background: #fff; color: #374151; cursor: pointer; }
+    .ms-mode-btn.active { background: #111827; color: #fff; border-color: #111827; }
+    .ms-view-switch { display: inline-flex; background: #e5e7eb; border-radius: 6px; padding: 2px; gap: 2px; }
+    .ms-view-btn { font-size: 12px; font-weight: 600; padding: 5px 10px; border: none; border-radius: 5px; background: transparent; color: #374151; cursor: pointer; }
+    .ms-view-btn.active { background: #111827; color: #fff; }
+    .ms-latex-head { padding: 7px 14px; background: #f3f4f6; border-bottom: 1px solid #e5e7eb; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0; }
+    .ms-sample-btn { font-size: 10.5px; padding: 2px 7px; border-radius: 4px; border: 1px solid #d1d5db; background: #fff; color: #374151; cursor: pointer; }
+    .ms-sample-btn:hover { background: #e5e7eb; }
+    .ms-mono-editor { flex: 1; width: 100%; padding: 12px 14px; border: none; resize: none; outline: none; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; line-height: 1.55; color: #111827; background: #fff; }
+    .ms-status-bar { padding: 7px 14px; background: #18181b; color: #e5e7eb; font-size: 11px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-shrink: 0; }
+    .ms-preview-scroll { flex: 1; overflow-y: auto; padding: 18px 22px; background: #e5e7eb; }
+    .ms-duplex-label { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #374151; cursor: pointer; user-select: none; padding: 0 6px; }
+
+    /* Monochrome Exam-Board A4 Sheet */
+    #ms-a4-preview.ms-a4-sheet { width: 100%; max-width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; color: #111827; padding: 15mm 16mm 16mm 16mm; box-shadow: 0 8px 24px rgba(0,0,0,0.12); border: 1px solid #d1d5db; font-family: 'Source Serif 4', Georgia, 'Times New Roman', serif; font-size: 10.5pt; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #ms-a4-preview .exam-sans { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; }
+    #ms-a4-preview .exam-header { border-top: 2.5px solid #000; border-bottom: 1.25px solid #000; padding: 10px 0; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+    #ms-a4-preview .exam-header-left { flex: 1; min-width: 0; }
+    #ms-a4-preview .exam-syllabus-kicker { font-family: Arial, sans-serif; font-size: 7.5pt; font-weight: 700; letter-spacing: 0.11em; text-transform: uppercase; color: #374151; margin-bottom: 2px; }
+    #ms-a4-preview .exam-main-title { font-family: Arial, sans-serif; font-size: 15pt; font-weight: 800; color: #000; letter-spacing: -0.01em; line-height: 1.2; }
+    #ms-a4-preview .exam-topic-sub { font-family: 'Source Serif 4', Georgia, serif; font-size: 10.5pt; color: #1f2937; margin-top: 3px; }
+    #ms-a4-preview .exam-header-right { border-left: 1px solid #9ca3af; padding-left: 12px; text-align: right; flex-shrink: 0; }
+    #ms-a4-preview .exam-doc-badge { display: inline-block; font-family: Arial, sans-serif; font-size: 7.5pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #000; border: 1.5px solid #000; padding: 2px 7px; background: #fff; }
+    #ms-a4-preview .exam-doc-badge.ms-badge { background: #111827; color: #fff; }
+    #ms-a4-preview .exam-spec-meta { font-family: Arial, sans-serif; font-size: 8pt; color: #374151; margin-top: 5px; line-height: 1.35; }
+    #ms-a4-preview .student-meta-grid { border: 1px solid #000; margin-bottom: 16px; font-family: Arial, sans-serif; font-size: 8.5pt; }
+    #ms-a4-preview .meta-row { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+    #ms-a4-preview .meta-row.meta-row-top { grid-template-columns: 2fr 1fr; }
+    #ms-a4-preview .meta-row + .meta-row { border-top: 1px solid #9ca3af; background: #f9fafb; }
+    #ms-a4-preview .meta-cell { padding: 6px 9px; display: flex; align-items: baseline; gap: 6px; }
+    #ms-a4-preview .meta-cell + .meta-cell { border-left: 1px solid #d1d5db; }
+    #ms-a4-preview .meta-label { font-weight: 700; text-transform: uppercase; font-size: 7.5pt; letter-spacing: 0.04em; color: #374151; white-space: nowrap; }
+    #ms-a4-preview .meta-fill-line { flex: 1; border-bottom: 1px solid #6b7280; min-width: 40px; height: 12px; }
+    #ms-a4-preview .meta-value { font-weight: 600; color: #000; }
+    #ms-a4-preview .exam-section-bar { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5px solid #000; padding-bottom: 3px; margin-top: 22px; margin-bottom: 14px; font-family: Arial, sans-serif; break-after: avoid; page-break-after: avoid; }
+    #ms-a4-preview .exam-section-title { font-size: 10.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #000; }
+    #ms-a4-preview .exam-section-marks { font-size: 9pt; font-weight: 700; color: #111827; }
+    #ms-a4-preview .note-box { margin: 12px 0 14px 0; padding: 9px 12px; break-inside: avoid; page-break-inside: avoid; }
+    #ms-a4-preview .note-concept { border: 1px solid #9ca3af; border-left: 3.5px solid #000; background: #fff; }
+    #ms-a4-preview .note-formula { border: 1px solid #000; background: #f3f4f6; }
+    #ms-a4-preview .note-example { border: 1px solid #6b7280; background: #fff; }
+    #ms-a4-preview .note-examtip { border: 1px dashed #374151; background: #f9fafb; }
+    #ms-a4-preview .note-box-title { font-family: Arial, sans-serif; font-size: 8.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #000; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+    #ms-a4-preview .note-tag { font-size: 7pt; padding: 1px 5px; border: 1px solid #000; background: #fff; font-weight: 700; }
+    #ms-a4-preview .example-solution { margin-top: 8px; padding-top: 7px; border-top: 1px dotted #6b7280; }
+    #ms-a4-preview .example-solution-label { font-family: Arial, sans-serif; font-size: 8pt; font-weight: 700; text-transform: uppercase; color: #374151; margin-bottom: 3px; }
+    #ms-a4-preview .question-block { margin-bottom: 24px; break-inside: avoid; page-break-inside: avoid; }
+    #ms-a4-preview .question-block.mcq-block { break-inside: avoid; page-break-inside: avoid; }
+    #ms-a4-preview .q-header-row { display: flex; align-items: flex-start; gap: 8px; break-after: avoid; page-break-after: avoid; }
+    #ms-a4-preview .q-num { font-family: Arial, sans-serif; font-weight: 700; font-size: 10pt; min-width: 22px; color: #000; }
+    #ms-a4-preview .q-body { flex: 1; min-width: 0; }
+    #ms-a4-preview .q-body p { margin: 0 0 6px 0; }
+    #ms-a4-preview .ms-center-block { text-align: center; margin: 6px 0 8px 0; }
+    #ms-a4-preview .ms-roman-block { margin: 6px 0 8px 18px; line-height: 1.6; }
+    #ms-a4-preview .q-mark-tag { font-family: Arial, sans-serif; font-size: 9pt; font-weight: 700; color: #000; white-space: nowrap; margin-left: 8px; }
+    #ms-a4-preview .mcq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin-top: 8px; margin-left: 30px; }
+    #ms-a4-preview .mcq-grid.single-col { grid-template-columns: 1fr; gap: 7px; }
+    #ms-a4-preview .mcq-choice { display: flex; align-items: baseline; gap: 7px; font-size: 10pt; line-height: 1.45; }
+    #ms-a4-preview .mcq-letter { font-family: Arial, sans-serif; font-weight: 700; font-size: 9pt; min-width: 18px; }
+    #ms-a4-preview .subpart-block { margin-top: 14px; margin-bottom: 16px; margin-left: 26px; break-inside: avoid; page-break-inside: avoid; }
+    #ms-a4-preview .subpart-row { display: flex; align-items: flex-start; gap: 6px; }
+    #ms-a4-preview .subpart-letter { font-family: Arial, sans-serif; font-weight: 700; font-size: 9.5pt; min-width: 22px; }
+    #ms-a4-preview .answer-lines { width: 100%; margin-top: 6px; margin-bottom: 6px; }
+    #ms-a4-preview .answer-line-row { width: 100%; height: 26px; border-bottom: 1px solid #9ca3af; box-sizing: border-box; }
+    #ms-a4-preview .answer-box { width: 100%; margin-top: 8px; margin-bottom: 8px; border: 1px solid #6b7280; background: #fff; }
+    #ms-a4-preview .exam-table-wrap { margin: 10px 0 12px 0; break-inside: avoid; page-break-inside: avoid; }
+    #ms-a4-preview .exam-table-caption { font-family: Arial, sans-serif; font-size: 8.5pt; font-weight: 700; margin-bottom: 4px; color: #111827; }
+    #ms-a4-preview .exam-table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+    #ms-a4-preview .exam-table th, #ms-a4-preview .exam-table td { border: 1px solid #374151; padding: 5px 8px; text-align: left; }
+    #ms-a4-preview .exam-table th { background: #f3f4f6; font-family: Arial, sans-serif; font-size: 8.5pt; font-weight: 700; color: #000; }
+    #ms-a4-preview .ms-section-divider { margin-top: 22px; padding-top: 12px; border-top: 2px dashed #6b7280; }
+    #ms-a4-preview .ms-card { border: 1px solid #d1d5db; border-left: 3px solid #000; background: #f9fafb; padding: 8px 11px; margin-bottom: 10px; break-inside: avoid; page-break-inside: avoid; }
+    #ms-a4-preview .ms-card-head { display: flex; justify-content: space-between; align-items: center; font-family: Arial, sans-serif; font-size: 8.5pt; font-weight: 700; color: #000; margin-bottom: 4px; padding-bottom: 3px; border-bottom: 1px solid #e5e7eb; }
+    #ms-a4-preview .ms-card-body { font-size: 9.8pt; line-height: 1.48; color: #111827; }
+    #ms-a4-preview .ms-card-body p { margin: 0 0 4px 0; }
+    #ms-a4-preview .exam-footer { margin-top: 20px; padding-top: 6px; border-top: 1px solid #9ca3af; display: flex; justify-content: space-between; font-family: Arial, sans-serif; font-size: 7.5pt; color: #4b5563; }
+    #ms-a4-preview .duplex-blank-page { display: none; }
+    #ms-a4-preview .exam-list { margin: 4px 0 6px 20px; padding: 0; list-style: disc; }
+    #ms-a4-preview .exam-list li { margin-bottom: 3px; }
+    #ms-a4-preview .katex { font-size: 1.02em; }
+    #ms-a4-preview .katex-display { margin: 6px 0 !important; overflow-x: auto; overflow-y: hidden; }
+
+    @page { size: A4 portrait; margin: 12mm 12mm 16mm 12mm; }
+    @media print {
+      body.ms-printing { display: block !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
+      body.ms-printing .sidebar, body.ms-printing .topbar, body.ms-printing .ms-editor-pane, body.ms-printing .toast, body.ms-printing .modal-backdrop, body.ms-printing .view-panel:not(#view-materials), body.ms-printing #ms-a4-preview .exam-footer { display: none !important; }
+      body.ms-printing .main, body.ms-printing #view-materials, body.ms-printing .ms-studio-wrap, body.ms-printing .ms-preview-scroll { display: block !important; width: 100% !important; height: auto !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; background: #fff !important; }
+      body.ms-printing #ms-a4-preview.ms-a4-sheet { box-shadow: none !important; border: none !important; padding: 0 !important; max-width: none !important; min-height: auto !important; margin: 0 !important; }
+      body.ms-printing #ms-a4-preview .page-break-before { page-break-before: always !important; break-before: page !important; border-top: none !important; margin-top: 0 !important; padding-top: 0 !important; }
+      body.ms-printing.ms-duplex-enabled #ms-a4-preview .duplex-blank-page { display: flex !important; page-break-before: always !important; break-before: page !important; height: 250mm; align-items: center; justify-content: center; color: #9ca3af; font-family: Arial, sans-serif; font-size: 8.5pt; letter-spacing: 0.08em; text-transform: uppercase; }
+    }
   </style>
+  <style id="ms-dynamic-print-footer"></style>
 </head>
 <body>
   <aside class="sidebar" id="sidebar">
@@ -496,7 +605,7 @@
       <div class="brand-text">
         <div class="brand-title">Daily Work Hub</div>
         <div class="brand-sub">NTK Academic Group</div>
-        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.17</div>
+        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.23</div>
       </div>
     </div>
     <nav class="nav">
@@ -528,6 +637,10 @@
       <button class="nav-item" id="nav-vault" type="button" onclick="switchTool('vault')">
         <span>&#128273;</span>
         <span class="nav-label">Quick Links &amp; Vault</span>
+      </button>
+      <button class="nav-item" id="nav-materials" type="button" onclick="switchTool('materials')">
+        <span>&#128196;</span>
+        <span class="nav-label">Material Studio</span>
       </button>
     </nav>
     <div class="sidebar-footer">
@@ -1478,6 +1591,182 @@
       </div>
     </div>
 
+    <!-- ==================== TAB 8: MATERIAL STUDIO ==================== -->
+    <div class="view-panel" id="view-materials">
+      <header class="topbar" style="gap:10px; flex-wrap:wrap;">
+        <div class="page-title">
+          <h1>Material Studio</h1>
+          <p>Monochrome exam-board LaTeX renderer wired to KLN Student Base.</p>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div class="ms-view-switch">
+            <button type="button" class="ms-view-btn active" data-ms-view="student" onclick="msSetView('student')">Student Copy</button>
+            <button type="button" class="ms-view-btn" data-ms-view="markscheme" onclick="msSetView('markscheme')">Mark Scheme</button>
+            <button type="button" class="ms-view-btn" data-ms-view="full" onclick="msSetView('full')">Full Preview</button>
+          </div>
+          <label class="ms-duplex-label" title="Insert an intentional blank page before Mark Scheme for double-sided printing">
+            <input id="ms-duplex-toggle" type="checkbox" onchange="msToggleDuplex(this.checked)" />
+            <span>Duplex Pad</span>
+          </label>
+          <button class="btn" id="ms-btn-drive" type="button" onclick="msSaveToDrive()">Save .tex to Drive</button>
+          <button class="btn" type="button" onclick="msDownloadTex()">Export .tex</button>
+          <button class="btn btn-primary" type="button" onclick="msPrintPdf()">Print / Save PDF</button>
+        </div>
+      </header>
+
+      <div class="ms-studio-wrap">
+        <aside class="ms-editor-pane">
+          <div class="ms-ctx-box">
+            <div class="ms-ctx-head">
+              <span class="ms-ctx-title">1. KLN Student Base Context</span>
+              <div style="display:flex; gap:5px;">
+                <button class="btn" style="padding:3px 8px; font-size:11px;" type="button" onclick="msLoadCourses(true)">Refresh</button>
+                <button class="btn btn-primary" style="padding:3px 9px; font-size:11px;" type="button" onclick="msCopyGemPrompt()">Copy Gem Prompt</button>
+              </div>
+            </div>
+
+            <div class="ms-grid-2">
+              <div class="ms-field">
+                <label for="ms-month-select">Student Base Month</label>
+                <select id="ms-month-select" onchange="msLoadCourses(false)">
+                  <option value="">Loading months...</option>
+                </select>
+              </div>
+              <div class="ms-field">
+                <label for="ms-teacher-filter">Teacher Filter</label>
+                <select id="ms-teacher-filter" onchange="msFilterCourses()">
+                  <option value="">All Teachers</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="ms-field" style="margin-bottom:8px;">
+              <label for="ms-course-select">Select Course / Class (Pre-fills Level &amp; Subject)</label>
+              <select id="ms-course-select" onchange="msApplyCourseSelection()">
+                <option value="">— Manual Entry / Presets —</option>
+              </select>
+            </div>
+
+            <div class="ms-grid-3">
+              <button type="button" class="ms-mode-btn" data-ms-mode="worksheet" onclick="msSetMode('worksheet')">Worksheet + MS</button>
+              <button type="button" class="ms-mode-btn" data-ms-mode="notes" onclick="msSetMode('notes')">Study Notes</button>
+              <button type="button" class="ms-mode-btn active" data-ms-mode="combined" onclick="msSetMode('combined')">Combined</button>
+            </div>
+
+            <div class="ms-grid-2">
+              <div class="ms-field">
+                <label for="ms-inp-level">Syllabus / Level</label>
+                <input id="ms-inp-level" type="text" value="IBDP HL" oninput="msSyncStateFromInputs()" />
+              </div>
+              <div class="ms-field">
+                <label for="ms-inp-subject">Subject</label>
+                <input id="ms-inp-subject" type="text" value="Chemistry" oninput="msSyncStateFromInputs()" />
+              </div>
+            </div>
+
+            <div class="ms-field" style="margin-bottom:7px;">
+              <label for="ms-syllabus-select">Syllabus Library</label>
+              <div class="ms-row" style="margin-bottom:0;">
+                <select id="ms-syllabus-select" class="ms-select" style="flex:1;" onchange="msSelectSyllabus(this.value, false)"></select>
+                <button class="btn" type="button" style="padding:4px 9px; font-size:11px; white-space:nowrap;" onclick="msOpenSyllabusModal()">+ Manage</button>
+              </div>
+            </div>
+
+            <div class="ms-field" style="margin-bottom:7px;">
+              <label for="ms-topic-picker">Syllabus Topic &amp; Code (or Custom)</label>
+              <div class="ms-row" style="margin-bottom:0;">
+                <select id="ms-topic-picker" class="ms-select" style="flex:1;" onchange="msPickTopic(this.value)"></select>
+                <input id="ms-inp-code" type="text" style="width:78px; font-family:monospace;" value="S1.5" placeholder="Code" oninput="msSyncStateFromInputs()" />
+              </div>
+            </div>
+
+            <div class="ms-field" style="margin-bottom:7px;">
+              <label for="ms-inp-topic">Topic Subtitle (Printed on Sheet)</label>
+              <input id="ms-inp-topic" type="text" value="S1.5 — Ideal gases" oninput="msSyncStateFromInputs()" />
+            </div>
+
+            <div class="ms-grid-3" style="margin-bottom:0;">
+              <div class="ms-field">
+                <label for="ms-inp-date">Date</label>
+                <input id="ms-inp-date" type="date" oninput="msSyncStateFromInputs()" />
+              </div>
+              <div class="ms-field">
+                <label for="ms-inp-duration">Duration (m)</label>
+                <input id="ms-inp-duration" type="number" min="5" max="180" value="30" oninput="msSyncStateFromInputs()" />
+              </div>
+              <div class="ms-field">
+                <label for="ms-inp-marks">Target Marks</label>
+                <input id="ms-inp-marks" type="number" min="0" max="200" value="12" oninput="msSyncStateFromInputs()" />
+              </div>
+            </div>
+          </div>
+
+          <div style="flex:1; display:flex; flex-direction:column; min-height:0;">
+            <div class="ms-latex-head">
+              <span class="ms-ctx-title">2. Paste Gemini LaTeX</span>
+              <div style="display:flex; gap:4px; align-items:center;">
+                <button type="button" class="ms-sample-btn" onclick="msLoadSample('combined')">Combined</button>
+                <button type="button" class="ms-sample-btn" onclick="msLoadSample('worksheet')">Worksheet</button>
+                <button type="button" class="ms-sample-btn" onclick="msLoadSample('notes')">Notes</button>
+                <button type="button" class="ms-sample-btn" id="ms-btn-save-draft" onclick="msSaveDraft()">Save Draft</button>
+              </div>
+            </div>
+            <textarea id="ms-latex-input" spellcheck="false" class="ms-mono-editor" placeholder="Paste Gemini's standardized LaTeX output here..." oninput="msOnLatexInput()"></textarea>
+            <div class="ms-status-bar">
+              <span id="ms-status-marks">Marks: 0 / 12</span>
+              <span id="ms-status-lint" style="color:#34d399; font-weight:600;">Syntax OK</span>
+            </div>
+          </div>
+        </aside>
+
+        <section class="ms-preview-scroll">
+          <div id="ms-a4-preview" class="ms-a4-sheet"></div>
+        </section>
+      </div>
+    </div>
+
+  <!-- Material Studio Syllabus Manager Modal -->
+  <div class="modal-backdrop" id="msSyllabusModal">
+    <div class="modal" style="max-width:680px;">
+      <div class="modal-head">Manage Custom Syllabi</div>
+      <div class="modal-body" style="max-height:72vh; overflow-y:auto;">
+        <p style="margin-top:0; font-size:12.5px; color:#6B7280;">
+          6 official syllabi are built in. Add or edit your own syllabi below (stored privately in your Google account — no code update needed).
+        </p>
+        <div id="msCustomSyllabusList" style="margin-bottom:12px;"></div>
+        <div style="border-top:1px solid #E5E7EB; padding-top:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong id="msSylFormTitle" style="font-size:13px; color:#111827;">Add New Syllabus</strong>
+            <button class="btn" type="button" style="padding:3px 9px; font-size:11px;" onclick="msResetSyllabusForm()">+ New Blank</button>
+          </div>
+          <input type="hidden" id="msSylEditId" />
+          <div class="field">
+            <label for="msSylName">Syllabus Name</label>
+            <input id="msSylName" type="text" placeholder="e.g. AQA A-Level Chemistry (7405) or IBDP Physics (2025)" />
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="field">
+              <label for="msSylLevel">Default Level (Printed on Header)</label>
+              <input id="msSylLevel" type="text" placeholder="e.g. IBDP HL, IAL, A-LEVEL, IGCSE, AP" />
+            </div>
+            <div class="field">
+              <label for="msSylSubject">Default Subject</label>
+              <input id="msSylSubject" type="text" placeholder="e.g. Chemistry, Physics, Biology" />
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="msSylTopicsText">Topics (one per line: <code>Code | Topic Name</code>; prefix group headings with <code># </code>)</label>
+            <textarea id="msSylTopicsText" style="min-height:150px; font-family:monospace; font-size:12px;" placeholder="# Unit 1: Physical Chemistry&#10;3.1.1 | Atomic structure&#10;3.1.2 | Amount of substance&#10;3.1.3 | Bonding"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" type="button" onclick="msCloseSyllabusModal()">Close</button>
+        <button class="btn btn-primary" id="msSylSaveBtn" type="button" onclick="msSaveCustomSyllabusUi()">Save Syllabus</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Vault Add/Edit Modal -->
   <div class="modal-backdrop" id="vaultItemModal">
     <div class="modal">
@@ -1728,7 +2017,8 @@
       document.getElementById('view-' + toolId).classList.add('active');
       document.getElementById('nav-' + toolId).classList.add('active');
       if (toolId === 'tracker') { if (state.teachers.length > 0) renderTrackerGrid(); else loadTrackerDataUi(); }
-          }
+      if (toolId === 'materials') { msInitUi(); }
+    }
 
     function toggleSidebar() {
       document.getElementById('sidebar').classList.toggle('collapsed');
@@ -3627,6 +3917,1344 @@
           showToast((err && err.message) ? err.message : 'Import failed.', true);
         })
         .bulkAddVaultItems(parsedItems);
+    }
+
+    /* ==================== TAB 8: MATERIAL STUDIO ==================== */
+    const MS_BUILTIN_SYLLABI = [
+      {
+        id: 'ibdp_chem_2025',
+        name: 'IBDP Chemistry (2025)',
+        level: 'IBDP HL',
+        subject: 'Chemistry',
+        groups: [
+          {
+            label: 'Structure 1: Particulate Nature of Matter',
+            topics: [
+              { code: 'S1.1', title: 'Introduction to the particulate nature of matter' },
+              { code: 'S1.2', title: 'The nuclear atom' },
+              { code: 'S1.3', title: 'Electron configurations' },
+              { code: 'S1.4', title: 'Counting particles by mass: The mole' },
+              { code: 'S1.5', title: 'Ideal gases' }
+            ]
+          },
+          {
+            label: 'Structure 2: Bonding & Structure',
+            topics: [
+              { code: 'S2.1', title: 'The ionic model' },
+              { code: 'S2.2', title: 'The covalent model' },
+              { code: 'S2.3', title: 'The metallic model' },
+              { code: 'S2.4', title: 'From models to materials' }
+            ]
+          },
+          {
+            label: 'Structure 3: Classification of Matter',
+            topics: [
+              { code: 'S3.1', title: 'The periodic table: Classification of elements' },
+              { code: 'S3.2', title: 'Functional groups: Classification of organic compounds' }
+            ]
+          },
+          {
+            label: 'Reactivity 1: What Drives Chemical Reactions?',
+            topics: [
+              { code: 'R1.1', title: 'Measuring enthalpy changes' },
+              { code: 'R1.2', title: 'Energy cycles in reactions' },
+              { code: 'R1.3', title: 'Energy from fuels' },
+              { code: 'R1.4', title: 'Entropy and spontaneity (AHL)' }
+            ]
+          },
+          {
+            label: 'Reactivity 2: How Much, How Fast & How Far?',
+            topics: [
+              { code: 'R2.1', title: 'How much? The amount of chemical change' },
+              { code: 'R2.2', title: 'How fast? The rate of chemical change' },
+              { code: 'R2.3', title: 'How far? The extent of chemical change' }
+            ]
+          },
+          {
+            label: 'Reactivity 3: Mechanisms of Chemical Change',
+            topics: [
+              { code: 'R3.1', title: 'Proton transfer reactions' },
+              { code: 'R3.2', title: 'Electron transfer reactions' },
+              { code: 'R3.3', title: 'Electron sharing reactions' },
+              { code: 'R3.4', title: 'Electron-pair sharing reactions' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'edexcel_ial_chem',
+        name: 'Edexcel IAL Chemistry (XCH11/YCH11)',
+        level: 'IAL',
+        subject: 'Chemistry',
+        groups: [
+          {
+            label: 'Unit 1 (WCH11): Structure, Bonding & Intro to Organic',
+            topics: [
+              { code: 'Topic 1', title: 'Formulae, Equations and Amount of Substance' },
+              { code: 'Topic 2', title: 'Atomic Structure and the Periodic Table' },
+              { code: 'Topic 3', title: 'Bonding and Structure' },
+              { code: 'Topic 4', title: 'Introductory Organic Chemistry and Alkanes' },
+              { code: 'Topic 5', title: 'Alkenes' }
+            ]
+          },
+          {
+            label: 'Unit 2 (WCH12): Energetics, Groups, Halogenoalkanes & Alcohols',
+            topics: [
+              { code: 'Topic 6', title: 'Energetics' },
+              { code: 'Topic 7', title: 'Intermolecular Forces' },
+              { code: 'Topic 8', title: 'Redox Chemistry and Groups 1, 2 and 7' },
+              { code: 'Topic 9', title: 'Introduction to Kinetics and Equilibria' },
+              { code: 'Topic 10', title: 'Organic Chemistry: Halogenoalkanes, Alcohols and Spectra' }
+            ]
+          },
+          {
+            label: 'Unit 3 (WCH13): Practical Skills I',
+            topics: [
+              { code: 'Unit 3', title: 'Practical Skills in Chemistry I' }
+            ]
+          },
+          {
+            label: 'Unit 4 (WCH14): Rates, Equilibria & Further Organic',
+            topics: [
+              { code: 'Topic 11', title: 'Kinetics' },
+              { code: 'Topic 12', title: 'Entropy and Energetics' },
+              { code: 'Topic 13', title: 'Chemical Equilibria' },
+              { code: 'Topic 14', title: 'Acid-base Equilibria' },
+              { code: 'Topic 15', title: 'Organic Chemistry: Carbonyls, Carboxylic Acids and Chirality' }
+            ]
+          },
+          {
+            label: 'Unit 5 (WCH15): Transition Metals & Organic Nitrogen',
+            topics: [
+              { code: 'Topic 16', title: 'Redox Equilibria' },
+              { code: 'Topic 17', title: 'Transition Metals and their Chemistry' },
+              { code: 'Topic 18', title: 'Organic Chemistry – Arenes' },
+              { code: 'Topic 19', title: 'Organic Nitrogen Compounds: Amines, Amides, Amino Acids and Proteins' },
+              { code: 'Topic 20', title: 'Organic Synthesis' }
+            ]
+          },
+          {
+            label: 'Unit 6 (WCH16): Practical Skills II',
+            topics: [
+              { code: 'Unit 6', title: 'Practical Skills in Chemistry II' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'edexcel_gce_chem',
+        name: 'Edexcel GCE A-Level Chemistry (9CH0)',
+        level: 'A-LEVEL',
+        subject: 'Chemistry',
+        groups: [
+          {
+            label: 'AS / Topics 1–10',
+            topics: [
+              { code: 'Topic 1', title: 'Atomic Structure and the Periodic Table' },
+              { code: 'Topic 2', title: 'Bonding and Structure' },
+              { code: 'Topic 3', title: 'Redox I' },
+              { code: 'Topic 4', title: 'Inorganic Chemistry and the Periodic Table' },
+              { code: 'Topic 5', title: 'Formulae, Equations and Amounts of Substance' },
+              { code: 'Topic 6', title: 'Organic Chemistry I' },
+              { code: 'Topic 7', title: 'Modern Analytical Techniques I' },
+              { code: 'Topic 8', title: 'Energetics I' },
+              { code: 'Topic 9', title: 'Kinetics I' },
+              { code: 'Topic 10', title: 'Equilibrium I' }
+            ]
+          },
+          {
+            label: 'A2 / Topics 11–19',
+            topics: [
+              { code: 'Topic 11', title: 'Equilibrium II' },
+              { code: 'Topic 12', title: 'Acid-base Equilibria' },
+              { code: 'Topic 13', title: 'Energetics II' },
+              { code: 'Topic 14', title: 'Redox II' },
+              { code: 'Topic 15', title: 'Transition Metals' },
+              { code: 'Topic 16', title: 'Kinetics II' },
+              { code: 'Topic 17', title: 'Organic Chemistry II' },
+              { code: 'Topic 18', title: 'Organic Chemistry III' },
+              { code: 'Topic 19', title: 'Modern Analytical Techniques II' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'cie_igcse_chem_0620',
+        name: 'CIE IGCSE Chemistry (0620, 2026–2028)',
+        level: 'IGCSE',
+        subject: 'Chemistry',
+        groups: [
+          {
+            label: 'Subject Content (Topics 1–12)',
+            topics: [
+              { code: 'Topic 1', title: 'States of matter' },
+              { code: 'Topic 2', title: 'Atoms, elements and compounds' },
+              { code: 'Topic 3', title: 'Stoichiometry' },
+              { code: 'Topic 4', title: 'Electrochemistry' },
+              { code: 'Topic 5', title: 'Chemical energetics' },
+              { code: 'Topic 6', title: 'Chemical reactions' },
+              { code: 'Topic 7', title: 'Acids, bases and salts' },
+              { code: 'Topic 8', title: 'The Periodic Table' },
+              { code: 'Topic 9', title: 'Metals' },
+              { code: 'Topic 10', title: 'Chemistry of the environment' },
+              { code: 'Topic 11', title: 'Organic chemistry' },
+              { code: 'Topic 12', title: 'Experimental techniques and chemical analysis' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'edexcel_igcse_chem_4ch1',
+        name: 'Edexcel IGCSE Chemistry (4CH1, 9–1)',
+        level: 'IGCSE',
+        subject: 'Chemistry',
+        groups: [
+          {
+            label: '1 Principles of Chemistry',
+            topics: [
+              { code: '1(a)', title: 'States of matter' },
+              { code: '1(b)', title: 'Elements, compounds and mixtures' },
+              { code: '1(c)', title: 'Atomic structure' },
+              { code: '1(d)', title: 'The Periodic Table' },
+              { code: '1(e)', title: 'Chemical formulae, equations and calculations' },
+              { code: '1(f)', title: 'Ionic bonding' },
+              { code: '1(g)', title: 'Covalent bonding' },
+              { code: '1(h)', title: 'Metallic bonding' },
+              { code: '1(i)', title: 'Electrolysis' }
+            ]
+          },
+          {
+            label: '2 Inorganic Chemistry',
+            topics: [
+              { code: '2(a)', title: 'Group 1 (alkali metals)' },
+              { code: '2(b)', title: 'Group 7 (halogens)' },
+              { code: '2(c)', title: 'Gases in the atmosphere' },
+              { code: '2(d)', title: 'Reactivity series' },
+              { code: '2(e)', title: 'Extraction and uses of metals' },
+              { code: '2(f)', title: 'Acids, alkalis and titrations' },
+              { code: '2(g)', title: 'Acids, bases and salt preparations' },
+              { code: '2(h)', title: 'Chemical tests' }
+            ]
+          },
+          {
+            label: '3 Physical Chemistry',
+            topics: [
+              { code: '3(a)', title: 'Energetics' },
+              { code: '3(b)', title: 'Rates of reaction' },
+              { code: '3(c)', title: 'Reversible reactions and equilibria' }
+            ]
+          },
+          {
+            label: '4 Organic Chemistry',
+            topics: [
+              { code: '4(a)', title: 'Introduction' },
+              { code: '4(b)', title: 'Crude oil' },
+              { code: '4(c)', title: 'Alkanes' },
+              { code: '4(d)', title: 'Alkenes' },
+              { code: '4(e)', title: 'Alcohols' },
+              { code: '4(f)', title: 'Carboxylic acids' },
+              { code: '4(g)', title: 'Esters' },
+              { code: '4(h)', title: 'Synthetic polymers' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'cie_igcse_combsci_0653',
+        name: 'CIE IGCSE Combined Science (0653, 2025–2027)',
+        level: 'IGCSE',
+        subject: 'Combined Science',
+        groups: [
+          {
+            label: 'Biology (B1–B16)',
+            topics: [
+              { code: 'B1', title: 'Characteristics of living organisms' },
+              { code: 'B2', title: 'Cells' },
+              { code: 'B3', title: 'Movement into and out of cells' },
+              { code: 'B4', title: 'Biological molecules' },
+              { code: 'B5', title: 'Enzymes' },
+              { code: 'B6', title: 'Plant nutrition' },
+              { code: 'B7', title: 'Human nutrition' },
+              { code: 'B8', title: 'Transport in plants' },
+              { code: 'B9', title: 'Transport in animals' },
+              { code: 'B10', title: 'Diseases and immunity' },
+              { code: 'B11', title: 'Gas exchange in humans' },
+              { code: 'B12', title: 'Respiration' },
+              { code: 'B13', title: 'Drugs' },
+              { code: 'B14', title: 'Reproduction' },
+              { code: 'B15', title: 'Organisms and their environment' },
+              { code: 'B16', title: 'Human influences on ecosystems' }
+            ]
+          },
+          {
+            label: 'Chemistry (C1–C12)',
+            topics: [
+              { code: 'C1', title: 'States of matter' },
+              { code: 'C2', title: 'Atoms, elements and compounds' },
+              { code: 'C3', title: 'Stoichiometry' },
+              { code: 'C4', title: 'Electrochemistry' },
+              { code: 'C5', title: 'Chemical energetics' },
+              { code: 'C6', title: 'Chemical reactions' },
+              { code: 'C7', title: 'Acids, bases and salts' },
+              { code: 'C8', title: 'The Periodic Table' },
+              { code: 'C9', title: 'Metals' },
+              { code: 'C10', title: 'Chemistry of the environment' },
+              { code: 'C11', title: 'Organic chemistry' },
+              { code: 'C12', title: 'Experimental techniques and chemical analysis' }
+            ]
+          },
+          {
+            label: 'Physics (P1–P5)',
+            topics: [
+              { code: 'P1', title: 'Motion, forces and energy' },
+              { code: 'P2', title: 'Thermal physics' },
+              { code: 'P3', title: 'Waves' },
+              { code: 'P4', title: 'Electricity' },
+              { code: 'P5', title: 'Space physics' }
+            ]
+          }
+        ]
+      }
+    ];
+
+    const MS_SAMPLES = {
+      combined: `\\section{PART 1: Core Concepts & Key Equations}
+
+\\begin{concept}{The Ideal Gas Equation}
+An ideal gas obeys the kinetic molecular theory assumptions: gas particles have negligible volume compared to the container and experience no intermolecular forces.
+\\end{concept}
+
+\\begin{formula}{Key Relationships}
+$$PV = nRT \\qquad \\text{where } R = 8.31\\text{ J K}^{-1}\\text{ mol}^{-1}$$
+Convert all quantities to SI units before substituting: pressure $P$ in $\\text{Pa}$, volume $V$ in $\\text{m}^3$ ($1\\text{ dm}^3 = 10^{-3}\\text{ m}^3$), and temperature $T$ in $\\text{K}$.
+\\end{formula}
+
+\\section{SECTION A: Multiple Choice Questions}[2]
+
+\\begin{mcq}[1]
+Under which conditions does a real gas behave \\textit{most} like an ideal gas?
+\\choice{High temperature and high pressure}
+\\choice{High temperature and low pressure}
+\\choice{Low temperature and high pressure}
+\\choice{Low temperature and low pressure}
+\\begin{ms}
+\\textbf{B} [1] — At high temperature particles have high kinetic energy, and at low pressure particle volume is negligible.
+\\end{ms}
+\\end{mcq}
+
+\\begin{mcq}[1]
+Which equation correctly represents the complete thermal decomposition of calcium carbonate?
+\\choice{$\\ce{CaCO3(s) -> CaO(s) + CO2(g)}$}
+\\choice{$\\ce{CaCO3(s) -> Ca(s) + CO2(g) + 1/2 O2(g)}$}
+\\choice{$\\ce{2CaCO3(s) -> 2CaO(s) + 2CO(g) + O2(g)}$}
+\\choice{$\\ce{CaCO3(s) + H2O(l) -> Ca(OH)2(aq) + CO2(g)}$}
+\\begin{ms}
+\\textbf{A} [1] — Group 2 metal carbonates decompose on heating to form the metal oxide and carbon dioxide gas.
+\\end{ms}
+\\end{mcq}
+
+\\section{SECTION B: Structured Questions}[10]
+
+\\begin{question}
+A student determines the purity of an impure limestone sample by reacting $1.25\\text{ g}$ of the sample with excess $1.00\\text{ mol dm}^{-3}$ hydrochloric acid at $25.0^\\circ\\text{C}$ and $100.0\\text{ kPa}$. The reaction produces $248\\text{ cm}^3$ of $\\ce{CO2(g)}$.
+
+\\begin{part}[2]
+Write the balanced chemical equation for the reaction, including state symbols.
+\\answerlines{6}
+\\begin{ms}
+- $\\ce{CaCO3(s) + 2HCl(aq) -> CaCl2(aq) + H2O(l) + CO2(g)}$ [1]
+- All five state symbols correct [1]
+\\end{ms}
+\\end{part}
+
+\\begin{part}[3]
+Calculate the amount, in $\\text{mol}$, of $\\ce{CO2(g)}$ produced under these conditions.
+\\answerlines{9}
+\\begin{ms}
+- $T = 25.0 + 273.15 = 298.15\\text{ K}$ «accept $298\\text{ K}$» [1]
+- $n = \\dfrac{(100.0 \\times 10^3)(248 \\times 10^{-6})}{(8.31)(298.15)}$ [1]
+- $n(\\ce{CO2}) = 0.0100\\text{ mol}$ [1]
+\\textit{Award [3] for correct final answer.}
+\\end{ms}
+\\end{part}
+
+\\begin{part}[3]
+Determine the percentage purity by mass of $\\ce{CaCO3}$ in the limestone sample. ($M(\\ce{CaCO3}) = 100.09\\text{ g mol}^{-1}$)
+\\answerlines{9}
+\\begin{ms}
+- $n(\\ce{CaCO3}) = 0.0100\\text{ mol}$ [1]
+- $m(\\ce{CaCO3}) = 0.0100 \\times 100.09 = 1.001\\text{ g}$ [1]
+- $\\%\\text{ purity} = \\dfrac{1.001}{1.25} \\times 100\\% = 80.1\\%$ [1]
+\\textit{ECF from (b).}
+\\end{ms}
+\\end{part}
+
+\\begin{part}[2]
+Sketch a labelled Maxwell–Boltzmann energy distribution curve for a fixed sample of gas at two temperatures, $T_1$ and $T_2$ (where $T_2 > T_1$).
+\\answerbox{42}
+\\begin{ms}
+- Axes correctly labelled AND curve starts at origin $(0,0)$ [1]
+- Peak for $T_2$ is lower and shifted right with equal area under both curves [1]
+\\end{ms}
+\\end{part}
+\\end{question}`,
+      worksheet: `\\section{SECTION A: Multiple Choice Questions}[2]
+
+\\begin{mcq}[1]
+Which species has the ground-state electron configuration $1s^2 2s^2 2p^6 3s^2 3p^6$?
+\\choice{$\\ce{Cl-}$}
+\\choice{$\\ce{Na+}$}
+\\choice{$\\ce{Mg^{2+}}$}
+\\choice{$\\ce{O^{2-}}$}
+\\begin{ms}
+\\textbf{A} [1] — $\\ce{Cl}$ ($Z=17$) gains 1 electron to form $\\ce{Cl-}$ with 18 electrons.
+\\end{ms}
+\\end{mcq}
+
+\\begin{mcq}[1]
+How many unpaired electrons are present in a ground-state $\\ce{Fe^{3+}}$ ion ($Z=26$)?
+\\choice{3}
+\\choice{4}
+\\choice{5}
+\\choice{6}
+\\begin{ms}
+\\textbf{C} [1] — $\\ce{Fe^{3+}}$ is $[\\text{Ar}]3d^5$ ($\\uparrow\\ \\uparrow\\ \\uparrow\\ \\uparrow\\ \\uparrow$), giving 5 unpaired electrons.
+\\end{ms}
+\\end{mcq}
+
+\\section{SECTION B: Structured Questions}[5]
+
+\\begin{question}
+Nitrogen and oxygen are adjacent elements in Period 2.
+
+\\begin{part}[2]
+Write the orbital box electron configuration for the $2p$ subshell of nitrogen and oxygen using arrows ($\\uparrow$ and $\\downarrow$).
+\\answerlines{6}
+\\begin{ms}
+- Nitrogen ($2p^3$): $[\\uparrow][\\uparrow][\\uparrow]$ [1]
+- Oxygen ($2p^4$): $[\\uparrow\\downarrow][\\uparrow][\\uparrow]$ [1]
+\\end{ms}
+\\end{part}
+
+\\begin{part}[3]
+Explain why the first ionization energy of oxygen is lower than that of nitrogen.
+\\answerlines{9}
+\\begin{ms}
+- Oxygen has paired electrons in one $2p$ orbital whereas nitrogen has singly occupied $2p$ orbitals [1]
+- Electron–electron repulsion between paired electrons in oxygen [1]
+- Lower energy required to remove one of the paired electrons [1]
+\\end{ms}
+\\end{part}
+\\end{question}`,
+      notes: `\\section{1. Equations of Uniformly Accelerated Motion}
+
+\\begin{concept}{Conditions for SUVAT Equations}
+The four kinematic equations apply \\textbf{only} when acceleration $a$ is constant in both magnitude and direction.
+\\end{concept}
+
+\\begin{formula}{The Four SUVAT Equations}
+$$v = u + at \\qquad s = ut + \\frac{1}{2}at^2$$
+$$v^2 = u^2 + 2as \\qquad s = \\frac{(u + v)}{2}t$$
+\\end{formula}
+
+\\begin{examtip}
+Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before substituting values.
+\\end{examtip}`
+    };
+
+    const msState = {
+      initialized: false,
+      view: 'student',
+      mode: 'combined',
+      duplex: false,
+      syllabusId: 'ibdp_chem_2025',
+      level: 'IBDP HL',
+      subject: 'Chemistry',
+      syllabusCode: 'S1.5',
+      topic: 'S1.5 — Ideal gases',
+      classCode: '',
+      date: new Date().toISOString().slice(0, 10),
+      duration: 30,
+      targetMarks: 12,
+      latex: MS_SAMPLES.combined,
+      courses: [],
+      months: [],
+      customSyllabi: []
+    };
+
+    let msDebounceTimer = null;
+
+    function msGetAllSyllabi() {
+      return MS_BUILTIN_SYLLABI.concat(msState.customSyllabi || []);
+    }
+
+    function msGetActiveSyllabus() {
+      const all = msGetAllSyllabi();
+      return all.find((s) => s.id === msState.syllabusId) || all[0];
+    }
+
+    function msGetActiveTopicMap() {
+      const syl = msGetActiveSyllabus();
+      const map = {};
+      if (!syl || !Array.isArray(syl.groups)) return map;
+      syl.groups.forEach((g) => {
+        (g.topics || []).forEach((t) => {
+          map[t.code] = t.code && t.title ? `${t.code} — ${t.title}` : (t.title || t.code);
+        });
+      });
+      return map;
+    }
+
+    function msPopulateSyllabusDropdown() {
+      const sel = document.getElementById('ms-syllabus-select');
+      if (!sel) return;
+      let html = '<optgroup label="Built-In Syllabi">';
+      MS_BUILTIN_SYLLABI.forEach((s) => {
+        html += `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`;
+      });
+      html += '</optgroup>';
+      if (msState.customSyllabi && msState.customSyllabi.length > 0) {
+        html += '<optgroup label="My Custom Syllabi">';
+        msState.customSyllabi.forEach((s) => {
+          html += `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`;
+        });
+        html += '</optgroup>';
+      }
+      sel.innerHTML = html;
+      const active = msGetActiveSyllabus();
+      if (active) {
+        msState.syllabusId = active.id;
+        sel.value = active.id;
+      }
+    }
+
+    function msPopulateTopicDropdown() {
+      const sel = document.getElementById('ms-topic-picker');
+      if (!sel) return;
+      const syl = msGetActiveSyllabus();
+      let html = `<option value="">— Select ${escapeHtml(syl ? syl.name : 'Syllabus')} Topic —</option>`;
+      if (syl && Array.isArray(syl.groups)) {
+        syl.groups.forEach((g) => {
+          html += `<optgroup label="${escapeHtml(g.label || 'Topics')}">`;
+          (g.topics || []).forEach((t) => {
+            const label = t.code && t.title ? `${t.code} — ${t.title}` : (t.title || t.code);
+            html += `<option value="${escapeHtml(t.code)}">${escapeHtml(label)}</option>`;
+          });
+          html += '</optgroup>';
+        });
+      }
+      sel.innerHTML = html;
+      const map = msGetActiveTopicMap();
+      sel.value = map[msState.syllabusCode] ? msState.syllabusCode : '';
+    }
+
+    function msSelectSyllabus(id, keepLevelSubject) {
+      msState.syllabusId = id || 'ibdp_chem_2025';
+      const syl = msGetActiveSyllabus();
+      if (syl && !keepLevelSubject) {
+        if (syl.level) msState.level = syl.level;
+        if (syl.subject) msState.subject = syl.subject;
+      }
+      msPopulateTopicDropdown();
+      const map = msGetActiveTopicMap();
+      if (!map[msState.syllabusCode] && syl && syl.groups && syl.groups[0] && syl.groups[0].topics && syl.groups[0].topics[0]) {
+        const first = syl.groups[0].topics[0];
+        msState.syllabusCode = first.code;
+        msState.topic = map[first.code] || first.code;
+      }
+      msSyncInputsFromState();
+      msRender();
+    }
+
+    function msAutoMatchSyllabus(level, subject, courseCode, billName) {
+      const hay = `${level || ''} ${subject || ''} ${courseCode || ''} ${billName || ''}`.toUpperCase();
+      // Check user's custom syllabi first for exact level + subject match
+      const customMatch = (msState.customSyllabi || []).find((s) => {
+        const sl = (s.level || '').toUpperCase();
+        const ss = (s.subject || '').toUpperCase();
+        return sl && ss && hay.includes(sl) && hay.includes(ss);
+      });
+      if (customMatch) return customMatch.id;
+      if (hay.includes('IB') && hay.includes('CHEM')) return 'ibdp_chem_2025';
+      if ((hay.includes('A-LEVEL') || hay.includes('IAL') || hay.includes('GCE')) && hay.includes('CHEM')) {
+        if (hay.includes('9CH0') || hay.includes('GCE')) return 'edexcel_gce_chem';
+        return 'edexcel_ial_chem';
+      }
+      if (hay.includes('IGCSE') && (hay.includes('COMBINED') || (hay.includes('SCIENCE') && !hay.includes('CHEM')))) {
+        return 'cie_igcse_combsci_0653';
+      }
+      if (hay.includes('IGCSE') && hay.includes('CHEM')) {
+        if (hay.includes('4CH1') || hay.includes('EDEXCEL')) return 'edexcel_igcse_chem_4ch1';
+        return 'cie_igcse_chem_0620';
+      }
+      return msState.syllabusId;
+    }
+
+    function msInitUi() {
+      if (msState.initialized) {
+        msRender();
+        return;
+      }
+      msState.initialized = true;
+      msPopulateSyllabusDropdown();
+      msPopulateTopicDropdown();
+      msSyncInputsFromState();
+      msRender();
+      msLoadCourses(false);
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (res && res.ok && Array.isArray(res.customSyllabi)) {
+            msState.customSyllabi = res.customSyllabi;
+            msPopulateSyllabusDropdown();
+            msPopulateTopicDropdown();
+            msSyncInputsFromState();
+          }
+        })
+        .getMaterialStudioSyllabi();
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (res && res.ok && res.draft && res.draft.latex) {
+            Object.assign(msState, res.draft);
+            msPopulateSyllabusDropdown();
+            msPopulateTopicDropdown();
+            msSyncInputsFromState();
+            msRender();
+          }
+        })
+        .getMaterialStudioDraft();
+    }
+
+    function msLoadCourses(forceToast) {
+      const monthSel = document.getElementById('ms-month-select');
+      const selectedMonth = monthSel ? monthSel.value : '';
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (!res || !res.ok) {
+            if (monthSel) monthSel.innerHTML = '<option value="">Not connected</option>';
+            if (forceToast) showToast((res && res.message) || 'Connect KLN Student Base in Tab 2 first.', true);
+            return;
+          }
+          msState.months = res.months || [];
+          msState.courses = res.courses || [];
+
+          if (monthSel) {
+            monthSel.innerHTML = msState.months.map((m) =>
+              `<option value="${escapeHtml(m)}"${m === res.selectedMonth ? ' selected' : ''}>${escapeHtml(m)}</option>`
+            ).join('');
+          }
+
+          const tSel = document.getElementById('ms-teacher-filter');
+          if (tSel) {
+            const prevTeacher = tSel.value;
+            const teachers = res.teachers || [];
+            tSel.innerHTML = '<option value="">All Teachers</option>' + teachers.map((t) =>
+              `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`
+            ).join('');
+            if (prevTeacher && teachers.includes(prevTeacher)) {
+              tSel.value = prevTeacher;
+            } else {
+              const jackMatch = teachers.find((t) => t.toLowerCase().includes('jack'));
+              if (jackMatch) tSel.value = jackMatch;
+            }
+          }
+          msFilterCourses();
+          if (forceToast) showToast(`Loaded ${msState.courses.length} courses from ${res.selectedMonth}.`);
+        })
+        .withFailureHandler((err) => {
+          if (forceToast) showToast((err && err.message) || 'Failed to load Student Base courses.', true);
+        })
+        .getMaterialStudioCourses(selectedMonth);
+    }
+
+    function msFilterCourses() {
+      const tFilter = (document.getElementById('ms-teacher-filter').value || '').toLowerCase();
+      const cSel = document.getElementById('ms-course-select');
+      const filtered = tFilter
+        ? msState.courses.filter((c) => (c.teacher || '').toLowerCase() === tFilter)
+        : msState.courses;
+
+      cSel.innerHTML = '<option value="">— Manual Entry / Custom —</option>' + filtered.map((c) =>
+        `<option value="${escapeHtml(c.key)}">${escapeHtml(c.label)}</option>`
+      ).join('');
+    }
+
+    function msApplyCourseSelection() {
+      const key = document.getElementById('ms-course-select').value;
+      if (!key) return;
+      const found = msState.courses.find((c) => c.key === key);
+      if (!found) return;
+      msState.level = found.level || msState.level;
+      msState.subject = found.subject || msState.subject;
+      msState.classCode = found.courseCode || '';
+      const matchedId = msAutoMatchSyllabus(found.level, found.subject, found.courseCode, found.billName);
+      if (matchedId && matchedId !== msState.syllabusId) {
+        msSelectSyllabus(matchedId, true);
+      } else {
+        msSyncInputsFromState();
+        msRender();
+      }
+      showToast(`Loaded context: ${found.level} ${found.subject}`);
+    }
+
+    function msSetView(view) {
+      msState.view = view;
+      document.querySelectorAll('.ms-view-btn').forEach((b) => {
+        b.classList.toggle('active', b.getAttribute('data-ms-view') === view);
+      });
+      msRender();
+    }
+
+    function msSetMode(mode) {
+      msState.mode = mode;
+      msSyncInputsFromState();
+      msRender();
+    }
+
+    function msToggleDuplex(checked) {
+      msState.duplex = Boolean(checked);
+      document.body.classList.toggle('ms-duplex-enabled', msState.duplex);
+    }
+
+    function msPickTopic(code) {
+      if (!code) return;
+      const map = msGetActiveTopicMap();
+      msState.syllabusCode = code;
+      msState.topic = map[code] || code;
+      msSyncInputsFromState();
+      msRender();
+    }
+
+    function msLoadSample(key) {
+      msState.mode = key;
+      msState.latex = MS_SAMPLES[key] || '';
+      msSyncInputsFromState();
+      msRender();
+      showToast(`Loaded ${key} sample.`);
+    }
+
+    function msSyncInputsFromState() {
+      const sylSel = document.getElementById('ms-syllabus-select');
+      if (sylSel && msState.syllabusId) sylSel.value = msState.syllabusId;
+      document.getElementById('ms-inp-level').value = msState.level || '';
+      document.getElementById('ms-inp-subject').value = msState.subject || '';
+      document.getElementById('ms-inp-code').value = msState.syllabusCode || '';
+      const topicSel = document.getElementById('ms-topic-picker');
+      if (topicSel) {
+        const map = msGetActiveTopicMap();
+        topicSel.value = map[msState.syllabusCode] ? msState.syllabusCode : '';
+      }
+      document.getElementById('ms-inp-topic').value = msState.topic || '';
+      document.getElementById('ms-inp-date').value = msState.date || '';
+      document.getElementById('ms-inp-duration').value = msState.duration || 30;
+      document.getElementById('ms-inp-marks').value = msState.targetMarks || 0;
+      document.getElementById('ms-latex-input').value = msState.latex || '';
+      document.querySelectorAll('.ms-mode-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-ms-mode') === msState.mode);
+      });
+    }
+
+    function msSyncStateFromInputs() {
+      msState.level = document.getElementById('ms-inp-level').value;
+      msState.subject = document.getElementById('ms-inp-subject').value;
+      msState.syllabusCode = document.getElementById('ms-inp-code').value;
+      msState.topic = document.getElementById('ms-inp-topic').value;
+      msState.date = document.getElementById('ms-inp-date').value;
+      msState.duration = Number(document.getElementById('ms-inp-duration').value || 30);
+      msState.targetMarks = Number(document.getElementById('ms-inp-marks').value || 0);
+      msRender();
+    }
+
+    /* ---- Custom Syllabus Manager Modal ---- */
+    function msOpenSyllabusModal() {
+      msRenderCustomSyllabusList();
+      msResetSyllabusForm();
+      document.getElementById('msSyllabusModal').classList.add('open');
+    }
+
+    function msCloseSyllabusModal() {
+      document.getElementById('msSyllabusModal').classList.remove('open');
+    }
+
+    function msResetSyllabusForm() {
+      document.getElementById('msSylEditId').value = '';
+      document.getElementById('msSylFormTitle').textContent = 'Add New Syllabus';
+      document.getElementById('msSylName').value = '';
+      document.getElementById('msSylLevel').value = '';
+      document.getElementById('msSylSubject').value = '';
+      document.getElementById('msSylTopicsText').value = '';
+    }
+
+    function msFormatGroupsToText(groups) {
+      const lines = [];
+      (groups || []).forEach((g) => {
+        if (g.label) lines.push('# ' + g.label);
+        (g.topics || []).forEach((t) => {
+          lines.push(t.code && t.title ? `${t.code} | ${t.title}` : (t.code || t.title));
+        });
+        lines.push('');
+      });
+      return lines.join('\n').trim();
+    }
+
+    function msParseTextToGroups(raw) {
+      const lines = String(raw || '').split('\n').map((l) => l.trim()).filter(Boolean);
+      const groups = [];
+      let current = { label: 'Topics', topics: [] };
+      lines.forEach((line) => {
+        if (line.startsWith('#')) {
+          if (current.topics.length > 0) groups.push(current);
+          current = { label: line.replace(/^#+\s*/, '').trim() || 'Topics', topics: [] };
+        } else if (line.includes('|')) {
+          const idx = line.indexOf('|');
+          const code = line.slice(0, idx).trim();
+          const title = line.slice(idx + 1).trim();
+          if (code || title) current.topics.push({ code: code || title, title: title || code });
+        } else {
+          current.topics.push({ code: line, title: line });
+        }
+      });
+      if (current.topics.length > 0) groups.push(current);
+      return groups;
+    }
+
+    function msRenderCustomSyllabusList() {
+      const wrap = document.getElementById('msCustomSyllabusList');
+      if (!wrap) return;
+      const list = msState.customSyllabi || [];
+      if (list.length === 0) {
+        wrap.innerHTML = '<div style="padding:10px 12px; background:#F9FAFB; border:1px dashed #D1D5DB; border-radius:8px; font-size:12px; color:#6B7280;">No custom syllabi added yet. Use the form below to add one anytime.</div>';
+        return;
+      }
+      wrap.innerHTML = list.map((s) => {
+        const count = (s.groups || []).reduce((acc, g) => acc + (g.topics ? g.topics.length : 0), 0);
+        return `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 10px; border:1px solid #E5E7EB; border-radius:8px; margin-bottom:6px; background:#fff;">
+          <div>
+            <div style="font-size:12.5px; font-weight:700; color:#111827;">${escapeHtml(s.name)}</div>
+            <div style="font-size:11px; color:#6B7280;">${escapeHtml([s.level, s.subject].filter(Boolean).join(' · '))} · ${count} topics</div>
+          </div>
+          <div style="display:flex; gap:5px;">
+            <button class="btn" type="button" style="padding:3px 8px; font-size:11px;" onclick="msEditCustomSyllabus('${escapeHtml(s.id)}')">Edit</button>
+            <button class="btn" type="button" style="padding:3px 8px; font-size:11px; color:#B91C1C;" onclick="msDeleteCustomSyllabus('${escapeHtml(s.id)}')">Delete</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function msEditCustomSyllabus(id) {
+      const found = (msState.customSyllabi || []).find((s) => s.id === id);
+      if (!found) return;
+      document.getElementById('msSylEditId').value = found.id;
+      document.getElementById('msSylFormTitle').textContent = 'Edit Syllabus: ' + found.name;
+      document.getElementById('msSylName').value = found.name || '';
+      document.getElementById('msSylLevel').value = found.level || '';
+      document.getElementById('msSylSubject').value = found.subject || '';
+      document.getElementById('msSylTopicsText').value = msFormatGroupsToText(found.groups);
+    }
+
+    function msSaveCustomSyllabusUi() {
+      const editId = document.getElementById('msSylEditId').value.trim();
+      const name = document.getElementById('msSylName').value.trim();
+      const level = document.getElementById('msSylLevel').value.trim();
+      const subject = document.getElementById('msSylSubject').value.trim();
+      const groups = msParseTextToGroups(document.getElementById('msSylTopicsText').value);
+      if (!name) { showToast('Please enter a syllabus name.', true); return; }
+      if (groups.length === 0) { showToast('Please enter at least one topic line.', true); return; }
+
+      const nextList = (msState.customSyllabi || []).slice();
+      const entry = { id: editId || ('custom_' + Date.now()), name, level, subject, groups };
+      const existingIdx = nextList.findIndex((s) => s.id === entry.id);
+      if (existingIdx > -1) nextList[existingIdx] = entry;
+      else nextList.push(entry);
+
+      const btn = document.getElementById('msSylSaveBtn');
+      btn.disabled = true; btn.textContent = 'Saving...';
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Save Syllabus';
+          msState.customSyllabi = (res && res.customSyllabi) || nextList;
+          msPopulateSyllabusDropdown();
+          msSelectSyllabus(entry.id, false);
+          msRenderCustomSyllabusList();
+          msResetSyllabusForm();
+          showToast((res && res.message) || 'Custom syllabus saved.');
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Save Syllabus';
+          showToast((err && err.message) || 'Failed to save custom syllabus.', true);
+        })
+        .saveMaterialStudioSyllabi(nextList);
+    }
+
+    function msDeleteCustomSyllabus(id) {
+      const nextList = (msState.customSyllabi || []).filter((s) => s.id !== id);
+      google.script.run
+        .withSuccessHandler((res) => {
+          msState.customSyllabi = (res && res.customSyllabi) || nextList;
+          if (msState.syllabusId === id) msState.syllabusId = 'ibdp_chem_2025';
+          msPopulateSyllabusDropdown();
+          msPopulateTopicDropdown();
+          msSyncInputsFromState();
+          msRenderCustomSyllabusList();
+          showToast('Custom syllabus deleted.');
+        })
+        .withFailureHandler((err) => {
+          showToast((err && err.message) || 'Failed to delete syllabus.', true);
+        })
+        .saveMaterialStudioSyllabi(nextList);
+    }
+
+    function msOnLatexInput() {
+      msState.latex = document.getElementById('ms-latex-input').value;
+      clearTimeout(msDebounceTimer);
+      msDebounceTimer = setTimeout(msRender, 120);
+    }
+
+    function msBuildAnswerLinesHtml(count) {
+      let rows = '';
+      for (let i = 0; i < count; i++) rows += '<div class="answer-line-row"></div>';
+      return `<div class="answer-lines">${rows}</div>`;
+    }
+
+    function msFormatInlineText(raw) {
+      const blockSegments = [];
+      let work = String(raw || '');
+
+      // 1. Extract embedded \begin{table}...\end{table} anywhere (parts, MCQs, stems, MS)
+      work = work.replace(/\\begin\{table\}([\s\S]*?)\\end\{table\}/g, (_, rawInner) => {
+        const ex = msExtractOptionalBraceArg(rawInner);
+        const capHtml = ex.title ? `<div class="exam-table-caption">${msFormatInlineText(ex.title).replace(/^<p>|<\/p>$/g, '')}</div>` : '';
+        const idx = blockSegments.length;
+        blockSegments.push(`<div class="exam-table-wrap">${capHtml}${msParsePipeTable(ex.rest)}</div>`);
+        return `\n@@BLOCK_${idx}@@\n`;
+      });
+
+      // 2. Extract \begin{center}...\end{center} and \begin{quote}...\end{quote}
+      work = work.replace(/\\begin\{(center|quote)\}([\s\S]*?)\\end\{\1\}/g, (_, envName, inner) => {
+        const trimmed = inner.trim();
+        const isRomanList = /^I\.\s/m.test(trimmed) && /^II\.\s/m.test(trimmed);
+        const cls = isRomanList ? 'ms-roman-block' : 'ms-center-block';
+        const idx = blockSegments.length;
+        blockSegments.push(`<div class="${cls}">${msFormatInlineText(trimmed)}</div>`);
+        return `\n@@BLOCK_${idx}@@\n`;
+      });
+
+      // 3. Normalize \begin{itemize} / \begin{enumerate} to bullet lines if emitted
+      work = work
+        .replace(/\\begin\{(itemize|enumerate)\}/g, '')
+        .replace(/\\end\{(itemize|enumerate)\}/g, '')
+        .replace(/^\s*\\item\s+/gm, '- ');
+
+      // 4. Protect math segments ($...$ and $$...$$)
+      const mathSegments = [];
+      let protectedText = work.replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+?\$/g, (m) => {
+        const idx = mathSegments.length;
+        mathSegments.push(m);
+        return `@@MATH_${idx}@@`;
+      });
+
+      // 5. Format safe inline LaTeX text macros
+      protectedText = escapeHtml(protectedText)
+        .replace(/\\textbf\{([^{}]+)\}/g, '<strong>$1</strong>')
+        .replace(/\\textit\{([^{}]+)\}/g, '<em>$1</em>')
+        .replace(/\\underline\{([^{}]+)\}/g, '<span style="text-decoration:underline">$1</span>')
+        .replace(/\\emph\{([^{}]+)\}/g, '<em>$1</em>')
+        .replace(/\\(?:vspace|hspace)\{[^{}]*\}/g, '')
+        .replace(/\\(?:noindent|smallskip|medskip|bigskip)\b/g, '')
+        .replace(/\\&amp;/g, '&amp;')
+        .replace(/\\%/g, '%')
+        .replace(/\\_/g, '_')
+        .replace(/\\\\/g, '<br/>');
+
+      const lines = protectedText.split('\n');
+      const out = [];
+      let inList = false;
+      for (let i = 0; i < lines.length; i++) {
+        const trimmed = lines[i].trim();
+        if (/^@@BLOCK_(\d+)@@$/.test(trimmed)) {
+          if (inList) { out.push('</ul>'); inList = false; }
+          out.push(trimmed);
+        } else if (trimmed.startsWith('- ')) {
+          if (!inList) { out.push('<ul class="exam-list">'); inList = true; }
+          out.push(`<li>${trimmed.slice(2)}</li>`);
+        } else {
+          if (inList) { out.push('</ul>'); inList = false; }
+          if (trimmed.length > 0) out.push(`<p>${trimmed}</p>`);
+        }
+      }
+      if (inList) out.push('</ul>');
+
+      return out.join('')
+        .replace(/@@MATH_(\d+)@@/g, (_, idx) => escapeHtml(mathSegments[Number(idx)]))
+        .replace(/@@BLOCK_(\d+)@@/g, (_, idx) => blockSegments[Number(idx)]);
+    }
+
+    function msParsePipeTable(body) {
+      const lines = String(body || '').trim().split('\n').map((l) => l.trim()).filter((l) => l.startsWith('|'));
+      if (lines.length < 2) return `<div style="margin:6px 0;">${msFormatInlineText(body)}</div>`;
+      const splitRow = (row) => row.replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+      const headers = splitRow(lines[0]);
+      const dataStart = lines[1].includes('---') ? 2 : 1;
+      const rows = lines.slice(dataStart).map(splitRow);
+      const compactStyle = headers.length >= 8 ? ' style="font-size:8.2pt; padding:3px 4px;"' : '';
+      let html = `<table class="exam-table"${headers.length >= 8 ? ' style="font-size:8.2pt;"' : ''}><thead><tr>`;
+      headers.forEach((h) => {
+        html += `<th${compactStyle}>${msFormatInlineText(h).replace(/^<p>|<\/p>$/g, '')}</th>`;
+      });
+      html += '</tr></thead><tbody>';
+      rows.forEach((r) => {
+        html += '<tr>';
+        r.forEach((c) => {
+          html += `<td${compactStyle}>${msFormatInlineText(c).replace(/^<p>|<\/p>$/g, '')}</td>`;
+        });
+        html += '</tr>';
+      });
+      html += '</tbody></table>';
+      return html;
+    }
+
+    function msExtractOptionalBraceArg(str) {
+      const trimmed = String(str || '').trimStart();
+      if (!trimmed.startsWith('{')) return { title: '', rest: str };
+      let i = 1, depth = 1;
+      while (i < trimmed.length && depth > 0) {
+        if (trimmed[i] === '{') depth++;
+        else if (trimmed[i] === '}') depth--;
+        i++;
+      }
+      return { title: trimmed.slice(1, i - 1).trim(), rest: trimmed.slice(i).trim() };
+    }
+
+    function msGetSyllabusHeader(level) {
+      const u = String(level || '').toUpperCase();
+      if (u.includes('IB')) return 'INTERNATIONAL BACCALAUREATE DIPLOMA PROGRAMME';
+      if (u.includes('IAL')) return 'PEARSON EDEXCEL INTERNATIONAL ADVANCED LEVEL';
+      if (u.includes('IGCSE')) return 'INTERNATIONAL GENERAL CERTIFICATE OF SECONDARY EDUCATION';
+      if (u.includes('A-LEVEL') || u.includes('GCE') || u.includes('AS') || u.includes('A2')) return 'GCE ADVANCED LEVEL EXAMINATION';
+      return 'ACADEMIC CURRICULUM ASSESSMENT';
+    }
+
+    function msGetFilename() {
+      const lvl = (msState.level || 'LEVEL').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const subj = (msState.subject || 'Subject').replace(/[^A-Za-z0-9]+/g, '');
+      const rawTopic = (msState.syllabusCode || '').trim() || (msState.topic || 'Topic').split(/[—–:-]/)[0].trim();
+      const topicSlug = rawTopic.replace(/[^A-Za-z0-9.]+/g, '').slice(0, 20) || 'Topic';
+      const dur = `${msState.duration || 30}m`;
+      const dt = msState.date || new Date().toISOString().slice(0, 10);
+      return `${lvl}_${subj}_${topicSlug}_${dur}_${dt}`;
+    }
+
+    function msGetFooterSyllabusLabel() {
+      const parts = [msState.level, msState.subject].filter(Boolean).join(' ');
+      const code = (msState.syllabusCode || '').trim();
+      return code ? `${parts} · ${code}` : parts;
+    }
+
+    function msParseLatex(src) {
+      const errors = [];
+      let detectedMarks = 0;
+      let qCounter = 0;
+      const markSchemeItems = [];
+
+      const envStack = [];
+      const envRegex = /\\(begin|end)\{([a-zA-Z]+)\}/g;
+      let m;
+      while ((m = envRegex.exec(src)) !== null) {
+        if (m[1] === 'begin') envStack.push(m[2]);
+        else {
+          const top = envStack.pop();
+          if (top !== m[2]) errors.push(`Mismatched \\end{${m[2]}}`);
+        }
+      }
+      if (envStack.length > 0) errors.push(`Unclosed \\begin{${envStack[envStack.length - 1]}}`);
+
+      const body = String(src || '').replace(/\\meta\{[^}]*\}/g, '').trim();
+      const tokenRegex = /\\(?:pagebreak|newpage)\b|\\section\{([^}]+)\}(?:\[(\d+)\])?|\\begin\{(concept|formula|example|examtip|table|mcq|question)\}(?:\[(\d+)\])?([\s\S]*?)\\end\{\3\}/g;
+      let studentHtml = '';
+      let match;
+
+      while ((match = tokenRegex.exec(body)) !== null) {
+        if (match[0] === '\\pagebreak' || match[0] === '\\newpage') {
+          studentHtml += '<div class="page-break-before"></div>';
+          continue;
+        }
+        if (match[1]) {
+          const secTitle = match[1].trim();
+          const secMarks = match[2];
+          studentHtml += `<div class="exam-section-bar"><div class="exam-section-title">${escapeHtml(secTitle)}</div>${secMarks ? `<div class="exam-section-marks">[${secMarks} ${Number(secMarks) === 1 ? 'Mark' : 'Marks'}]</div>` : ''}</div>`;
+          continue;
+        }
+
+        const env = match[3];
+        const envMarks = match[4] ? Number(match[4]) : null;
+        let envTitle = '';
+        let inner = (match[5] || '').trim();
+        if (['concept', 'formula', 'example', 'table'].includes(env)) {
+          const ex = msExtractOptionalBraceArg(inner);
+          envTitle = ex.title;
+          inner = ex.rest;
+        }
+
+        if (env === 'concept') {
+          studentHtml += `<div class="note-box note-concept"><div class="note-box-title"><span class="note-tag">CONCEPT</span> ${escapeHtml(envTitle || 'Key Concept')}</div><div>${msFormatInlineText(inner)}</div></div>`;
+        } else if (env === 'formula') {
+          studentHtml += `<div class="note-box note-formula"><div class="note-box-title"><span class="note-tag">FORMULA</span> ${escapeHtml(envTitle || 'Key Formula')}</div><div>${msFormatInlineText(inner)}</div></div>`;
+        } else if (env === 'examtip') {
+          if (msState.mode === 'notes') {
+            studentHtml += `<div class="note-box note-examtip"><div class="note-box-title"><span class="note-tag">EXAM TIP</span> Examiner Guidance</div><div>${msFormatInlineText(inner)}</div></div>`;
+          }
+        } else if (env === 'example') {
+          const parts = inner.split(/\\solution\b/);
+          const qText = (parts[0] || '').trim();
+          const solText = (parts[1] || '').trim();
+          studentHtml += `<div class="note-box note-example"><div class="note-box-title"><span class="note-tag">EXAMPLE</span> ${escapeHtml(envTitle || 'Worked Example')}</div><div>${msFormatInlineText(qText)}</div>${solText ? `<div class="example-solution"><div class="example-solution-label">Solution</div>${msFormatInlineText(solText)}</div>` : ''}</div>`;
+        } else if (env === 'table') {
+          studentHtml += `<div class="exam-table-wrap">${envTitle ? `<div class="exam-table-caption">${msFormatInlineText(envTitle).replace(/^<p>|<\/p>$/g, '')}</div>` : ''}${msParsePipeTable(inner)}</div>`;
+        } else if (env === 'mcq') {
+          qCounter += 1;
+          const pts = envMarks || 1;
+          detectedMarks += pts;
+          let msText = '';
+          const withoutMs = inner.replace(/\\begin\{ms\}([\s\S]*?)\\end\{ms\}/, (_, b) => { msText = b.trim(); return ''; }).trim();
+          const choices = [];
+          const choicePos = [];
+          const cRe = /\\choice\{/g;
+          let cm;
+          while ((cm = cRe.exec(withoutMs)) !== null) {
+            let i = cm.index + cm[0].length, depth = 1;
+            while (i < withoutMs.length && depth > 0) {
+              if (withoutMs[i] === '{') depth++;
+              else if (withoutMs[i] === '}') depth--;
+              i++;
+            }
+            choices.push(withoutMs.slice(cm.index + cm[0].length, i - 1).trim());
+            choicePos.push([cm.index, i]);
+          }
+          const stem = choicePos.length > 0 ? withoutMs.slice(0, choicePos[0][0]).trim() : withoutMs;
+          const isLong = choices.some((c) => c.length > 42);
+          const letters = ['A', 'B', 'C', 'D', 'E'];
+          studentHtml += `<div class="question-block mcq-block"><div class="q-header-row"><div class="q-num">${qCounter}.</div><div class="q-body">${msFormatInlineText(stem)}</div><div class="q-mark-tag">[${pts}]</div></div><div class="mcq-grid ${isLong ? 'single-col' : ''}">${choices.map((c, idx) => `<div class="mcq-choice"><span class="mcq-letter">${letters[idx] || idx + 1}.</span><span>${msFormatInlineText(c).replace(/^<p>|<\/p>$/g, '')}</span></div>`).join('')}</div></div>`;
+          if (msText) markSchemeItems.push({ label: `Q${qCounter}`, marks: pts, body: msText });
+        } else if (env === 'question') {
+          qCounter += 1;
+          const currentQ = qCounter;
+          const partRegex = /\\begin\{part\}(?:\[(\d+)\])?([\s\S]*?)\\end\{part\}/g;
+          const hasParts = partRegex.test(inner);
+          partRegex.lastIndex = 0;
+
+          if (hasParts) {
+            const firstPartIdx = inner.indexOf('\\begin{part}');
+            const stemRaw = inner.slice(0, firstPartIdx).trim();
+
+            let partsHtml = '';
+            let pIdx = 0;
+            let pm;
+            const subLetters = 'abcdefghij';
+            while ((pm = partRegex.exec(inner)) !== null) {
+              const pMarks = pm[1] ? Number(pm[1]) : 1;
+              detectedMarks += pMarks;
+              const letter = subLetters[pIdx] || `${pIdx + 1}`;
+              pIdx += 1;
+              let pBody = pm[2].trim();
+              let pMs = '';
+              pBody = pBody.replace(/\\begin\{ms\}([\s\S]*?)\\end\{ms\}/, (_, b) => { pMs = b.trim(); return ''; }).trim();
+              let spaceHtml = '';
+              pBody = pBody.replace(/\\answerlines\{(\d+|auto)\}/gi, (_, n) => {
+                const req = n.toLowerCase() === 'auto' ? 0 : Number(n);
+                const lines = Math.max(3, Math.min(24, Math.max(req, pMarks * 3)));
+                spaceHtml += msBuildAnswerLinesHtml(lines);
+                return '';
+              });
+              pBody = pBody.replace(/\\answerbox\{(\d+)\}/g, (_, h) => {
+                const mm = Math.max(18, Math.min(120, Number(h)));
+                spaceHtml += `<div class="answer-box" style="height:${mm}mm"></div>`;
+                return '';
+              });
+              partsHtml += `<div class="subpart-block"><div class="subpart-row"><div class="subpart-letter">(${letter})</div><div class="q-body">${msFormatInlineText(pBody)}${spaceHtml}</div><div class="q-mark-tag">[${pMarks}]</div></div></div>`;
+              if (pMs) markSchemeItems.push({ label: `Q${currentQ}(${letter})`, marks: pMarks, body: pMs });
+            }
+            studentHtml += `<div class="question-block"><div class="q-header-row"><div class="q-num">${currentQ}.</div><div class="q-body">${msFormatInlineText(stemRaw)}</div></div>${partsHtml}</div>`;
+          } else {
+            const pts = envMarks || 2;
+            detectedMarks += pts;
+            let qBody = inner;
+            let qMs = '';
+            qBody = qBody.replace(/\\begin\{ms\}([\s\S]*?)\\end\{ms\}/, (_, b) => { qMs = b.trim(); return ''; }).trim();
+            let spaceHtml = '';
+            qBody = qBody.replace(/\\answerlines\{(\d+|auto)\}/gi, (_, n) => {
+              const req = n.toLowerCase() === 'auto' ? 0 : Number(n);
+              const lines = Math.max(3, Math.min(24, Math.max(req, pts * 3)));
+              spaceHtml += msBuildAnswerLinesHtml(lines);
+              return '';
+            });
+            qBody = qBody.replace(/\\answerbox\{(\d+)\}/g, (_, h) => {
+              const mm = Math.max(18, Math.min(120, Number(h)));
+              spaceHtml += `<div class="answer-box" style="height:${mm}mm"></div>`;
+              return '';
+            });
+            studentHtml += `<div class="question-block mcq-block"><div class="q-header-row"><div class="q-num">${currentQ}.</div><div class="q-body">${msFormatInlineText(qBody)}${spaceHtml}</div><div class="q-mark-tag">[${pts}]</div></div></div>`;
+            if (qMs) markSchemeItems.push({ label: `Q${currentQ}`, marks: pts, body: qMs });
+          }
+        }
+      }
+      return { studentHtml, markSchemeItems, detectedMarks, qCounter, errors };
+    }
+
+    function msBuildHeaderHtml(isMarkScheme) {
+      const modeBadgeMap = { worksheet: 'EXAM WORKSHEET', notes: 'STUDY NOTES', combined: 'NOTES & PRACTICE' };
+      const badgeText = isMarkScheme ? 'MARK SCHEME — CONFIDENTIAL' : (modeBadgeMap[msState.mode] || 'ASSESSMENT');
+      return `<div class="exam-header"><div class="exam-header-left"><div class="exam-syllabus-kicker">${escapeHtml(msGetSyllabusHeader(msState.level))}</div><div class="exam-main-title">${escapeHtml((msState.subject || 'SUBJECT').toUpperCase())} ${escapeHtml((msState.level || '').toUpperCase())}</div><div class="exam-topic-sub">${escapeHtml(msState.topic || '')}</div></div><div class="exam-header-right"><div class="exam-doc-badge ${isMarkScheme ? 'ms-badge' : ''}">${badgeText}</div><div class="exam-spec-meta">${msState.syllabusCode ? `<div>${escapeHtml(msState.syllabusCode)}</div>` : ''}<div>${escapeHtml(msState.date || '')}</div></div></div></div>`;
+    }
+
+    function msBuildMetaGridHtml(totalMarks) {
+      if (msState.mode === 'notes') return '';
+      return `<div class="student-meta-grid"><div class="meta-row meta-row-top"><div class="meta-cell"><span class="meta-label">Student Name</span><span class="meta-fill-line"></span></div><div class="meta-cell"><span class="meta-label">Date</span><span class="meta-fill-line"></span></div></div><div class="meta-row"><div class="meta-cell"><span class="meta-label">Time Allowed</span><span class="meta-value">${escapeHtml(String(msState.duration || 30))} Minutes</span></div><div class="meta-cell"><span class="meta-label">Total Marks</span><span class="meta-value">${totalMarks} Marks</span></div><div class="meta-cell"><span class="meta-label">Score</span><span class="meta-value">______ / ${totalMarks}</span></div></div></div>`;
+    }
+
+    function msBuildMarkSchemeHtml(items, totalMarks, asStandalone) {
+      if (items.length === 0) {
+        return `<div style="padding:24px; border:1px dashed #9ca3af; text-align:center; font-size:13px; color:#6b7280;" class="exam-sans">No <code>\\begin{ms}...\\end{ms}</code> blocks found in the current LaTeX source.</div>`;
+      }
+      const cards = items.map((item) => `<div class="ms-card"><div class="ms-card-head"><span>${escapeHtml(item.label)}</span><span>[${item.marks} ${item.marks === 1 ? 'mark' : 'marks'}]</span></div><div class="ms-card-body">${msFormatInlineText(item.body)}</div></div>`).join('');
+      return `<div class="${asStandalone ? '' : 'ms-section-divider page-break-before'}">${msBuildHeaderHtml(true)}<div class="exam-section-bar" style="margin-top:8px;"><div class="exam-section-title">Marking Guidance &amp; Solutions</div><div class="exam-section-marks">[${totalMarks} Marks Total]</div></div>${cards}</div>`;
+    }
+
+    function msRender() {
+      const previewEl = document.getElementById('ms-a4-preview');
+      if (!previewEl) return;
+      const parsed = msParseLatex(msState.latex);
+      const displayMarks = parsed.detectedMarks > 0 ? parsed.detectedMarks : Number(msState.targetMarks || 0);
+
+      const stMarks = document.getElementById('ms-status-marks');
+      const stLint = document.getElementById('ms-status-lint');
+      if (msState.mode === 'notes') {
+        stMarks.textContent = `Notes Mode · ${parsed.qCounter} practice Qs`;
+        stMarks.style.color = '#e5e7eb';
+      } else {
+        const target = Number(msState.targetMarks || 0);
+        const matchOk = target === 0 || parsed.detectedMarks === target;
+        stMarks.textContent = `Marks: ${parsed.detectedMarks} / ${target} ${matchOk ? '✓' : '(mismatch)'}`;
+        stMarks.style.color = matchOk ? '#e5e7eb' : '#fcd34d';
+      }
+      if (parsed.errors.length > 0) {
+        stLint.textContent = parsed.errors[0];
+        stLint.style.color = '#f87171';
+      } else {
+        stLint.textContent = 'Syntax OK';
+        stLint.style.color = '#34d399';
+      }
+
+      const syllabusFooterText = msGetFooterSyllabusLabel();
+      const cssSafeFooter = syllabusFooterText.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+      const footStyle = document.getElementById('ms-dynamic-print-footer');
+      if (footStyle) {
+        footStyle.textContent = `@media print { @page { @bottom-left { content: "${cssSafeFooter}"; font-family: Arial, sans-serif; font-size: 8pt; color: #4b5563; } @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: Arial, sans-serif; font-size: 8pt; color: #4b5563; } } }`;
+      }
+
+      const footer = `<div class="exam-footer"><span>${escapeHtml(syllabusFooterText)}</span><span>Page 1</span></div>`;
+      let html = '';
+      if (msState.view === 'student') {
+        html = msBuildHeaderHtml(false) + msBuildMetaGridHtml(displayMarks) + parsed.studentHtml + footer;
+      } else if (msState.view === 'markscheme') {
+        html = msBuildMarkSchemeHtml(parsed.markSchemeItems, displayMarks, true) + footer;
+      } else {
+        html = msBuildHeaderHtml(false) + msBuildMetaGridHtml(displayMarks) + parsed.studentHtml +
+          `<div class="duplex-blank-page">This page is intentionally left blank for duplex printing</div>` +
+          msBuildMarkSchemeHtml(parsed.markSchemeItems, displayMarks, false) + footer;
+      }
+      previewEl.innerHTML = html;
+      window._msRerenderMath();
+    }
+
+    window._msRerenderMath = function() {
+      const previewEl = document.getElementById('ms-a4-preview');
+      if (window.renderMathInElement && previewEl) {
+        window.renderMathInElement(previewEl, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false },
+            { left: '\\(', right: '\\)', display: false },
+            { left: '\\[', right: '\\]', display: true }
+          ],
+          throwOnError: false
+        });
+      }
+    };
+
+    function msCopyGemPrompt() {
+      const modeLabel = {
+        worksheet: 'Exam Worksheet + Mark Scheme',
+        notes: 'Topic Study Notes',
+        combined: 'Combined Study Notes + Practice Worksheet + Mark Scheme'
+      }[msState.mode];
+      const prompt = `Generate a ${modeLabel} in our standardized NTK LaTeX macro format.\n- Level: ${msState.level}\n- Subject: ${msState.subject}\n- Syllabus Topic Code: ${msState.syllabusCode || 'N/A'}\n- Topic: ${msState.topic}\n- Duration: ${msState.duration} minutes\n- Total Marks: ${msState.mode === 'notes' ? 'N/A (Notes only)' : msState.targetMarks + ' marks'}${msState.classCode ? `\n- Internal Course Context: ${msState.classCode}` : ''}\nFollow the strict macro contract (no preamble, no styling, no \\begin{examtip} in exercise/MS parts, never mention syllabus codes like S1.5/R1.2 inside question stems, 3 answer lines per mark, embedded \\begin{ms}...\\end{ms} inside every question).`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(prompt).then(() => showToast('Gem prompt copied!')).catch(() => showToast('Could not copy automatically.', true));
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = prompt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast('Gem prompt copied!'); } catch (e) { showToast('Could not copy automatically.', true); }
+        document.body.removeChild(ta);
+      }
+    }
+
+    function msSaveDraft() {
+      const btn = document.getElementById('ms-btn-save-draft');
+      btn.disabled = true; btn.textContent = 'Saving...';
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Save Draft';
+          showToast((res && res.message) || 'Draft saved.');
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Save Draft';
+          showToast((err && err.message) || 'Failed to save draft.', true);
+        })
+        .saveMaterialStudioDraft(msState);
+    }
+
+    function msDownloadTex() {
+      const headerComment = `% ${msGetFilename()}.tex\n% Level: ${msState.level} | Subject: ${msState.subject} | Mode: ${msState.mode}\n\n`;
+      const blob = new Blob([headerComment + msState.latex], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${msGetFilename()}.tex`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Exported .tex file.');
+    }
+
+    function msSaveToDrive() {
+      const btn = document.getElementById('ms-btn-drive');
+      btn.disabled = true; btn.textContent = 'Saving...';
+      const headerComment = `% ${msGetFilename()}.tex\n% Level: ${msState.level} | Subject: ${msState.subject} | Mode: ${msState.mode}\n\n`;
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Save .tex to Drive';
+          showToast((res && res.message) || 'Saved to Drive!');
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Save .tex to Drive';
+          showToast((err && err.message) || 'Failed to save to Drive.', true);
+        })
+        .saveMaterialStudioTexToDrive({ filename: msGetFilename(), content: headerComment + msState.latex });
+    }
+
+    function msPrintPdf() {
+      const originalTitle = document.title;
+      const suffix = msState.view === 'markscheme' ? '_MS' : msState.view === 'student' ? '_QP' : '_FULL';
+      document.title = `${msGetFilename()}${suffix}`;
+      document.body.classList.add('ms-printing');
+      window.print();
+      setTimeout(() => {
+        document.body.classList.remove('ms-printing');
+        document.title = originalTitle;
+      }, 600);
     }
 </script>
 </body>
