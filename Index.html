@@ -1,0 +1,3633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NTK Daily Work Hub</title>
+  <style>
+    :root {
+      --ntk-red: #A60B2B;
+      --ntk-red-dark: #850822;
+      --ntk-red-soft: #FDF2F4;
+      --ntk-red-border: #F3C6CF;
+      --bg: #F6F7F9;
+      --card: #FFFFFF;
+      --text: #18181B;
+      --muted: #6B7280;
+      --border: #E5E7EB;
+      --sidebar-bg: #18181B;
+      --sidebar-hover: #27272A;
+      --green-bg: #C6EFCE;
+      --green-text: #006100;
+      --amber-bg: #FFFBEB;
+      --amber-text: #B45309;
+      --red-bg: #FFC7CE;
+      --red-text: #9C0006;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      width: 248px;
+      background: var(--sidebar-bg);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      transition: width 0.2s ease;
+    }
+    .sidebar.collapsed { width: 72px; }
+    .brand {
+      padding: 18px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid #27272A;
+    }
+    .ntk-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      background: var(--ntk-red);
+      color: #fff;
+      font-weight: 900;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .brand-text { overflow: hidden; white-space: nowrap; }
+    .brand-title { font-weight: 700; font-size: 14px; }
+    .brand-sub { font-size: 11px; color: #A1A1AA; margin-top: 2px; }
+    .sidebar.collapsed .brand-text,
+    .sidebar.collapsed .nav-label,
+    .sidebar.collapsed .nav-section { display: none; }
+
+    .nav { padding: 14px 10px; flex: 1; }
+    .nav-section {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #71717A;
+      padding: 6px 10px;
+      margin-bottom: 4px;
+    }
+    .nav-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: #D4D4D8;
+      cursor: pointer;
+      font-size: 13.5px;
+      text-align: left;
+      margin-bottom: 4px;
+    }
+    .nav-item:hover { background: var(--sidebar-hover); color: #fff; }
+    .nav-item.active { background: var(--ntk-red); color: #fff; font-weight: 600; }
+    .nav-item.disabled { opacity: 0.45; cursor: not-allowed; }
+    .sidebar-footer { padding: 12px 10px; border-top: 1px solid #27272A; }
+
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .view-panel { display: none; flex-direction: column; flex: 1; }
+    .view-panel.active { display: flex; }
+
+    .topbar {
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .page-title h1 { margin: 0; font-size: 19px; }
+    .page-title p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+
+    .sheet-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      max-width: 620px;
+      justify-content: flex-end;
+    }
+    .sheet-bar input {
+      flex: 1;
+      min-width: 220px;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .sheet-bar input:focus {
+      outline: none;
+      border-color: var(--ntk-red);
+      box-shadow: 0 0 0 3px var(--ntk-red-soft);
+    }
+
+    .content { padding: 20px 24px 32px; max-width: 1560px; width: 100%; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+    .btn:hover { background: #F9FAFB; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--ntk-red); border-color: var(--ntk-red); color: #fff; }
+    .btn-primary:hover { background: var(--ntk-red-dark); }
+    .btn-soft { background: var(--ntk-red-soft); border-color: var(--ntk-red-border); color: var(--ntk-red); }
+    .btn-soft:hover { background: #FCE7EB; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn-icon-danger {
+      border: 1px solid transparent;
+      background: transparent;
+      color: #9CA3AF;
+      border-radius: 6px;
+      padding: 4px 7px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .btn-icon-danger:hover {
+      background: #FEF2F2;
+      color: #B91C1C;
+      border-color: #FECACA;
+    }
+
+    .connected-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--ntk-red-soft);
+      border: 1px solid var(--ntk-red-border);
+      color: var(--ntk-red-dark);
+      padding: 9px 14px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .connected-bar a { color: var(--ntk-red); font-weight: 700; }
+
+    .error-banner {
+      display: none;
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      color: #991B1B;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      border-top: 3px solid var(--ntk-red);
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 24px; font-weight: 800; margin-top: 4px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 18px;
+      align-items: start;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+    .card-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .card-title { font-weight: 700; font-size: 14.5px; margin: 0; }
+    .card-body { padding: 16px; }
+
+    .field { margin-bottom: 12px; }
+    .field label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 5px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .field input, .field textarea, .field select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-family: inherit;
+    }
+    .field textarea { min-height: 185px; resize: vertical; line-height: 1.5; }
+    .field input:focus, .field textarea:focus, .field select:focus {
+      outline: none;
+      border-color: var(--ntk-red);
+      box-shadow: 0 0 0 3px var(--ntk-red-soft);
+    }
+
+    .date-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      background: var(--ntk-red-soft);
+      border: 1px solid var(--ntk-red-border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .date-row .field { margin-bottom: 0; }
+    .date-row label { color: var(--ntk-red-dark); font-weight: 700; }
+    .date-row select, .date-row input {
+      background: #fff;
+      border-color: var(--ntk-red-border);
+      font-weight: 600;
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .controls-row .field { margin-bottom: 0; min-width: 160px; flex: 1; }
+
+    .token-bar { display: flex; gap: 5px; flex-wrap: wrap; }
+    .preview-box {
+      margin-top: 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .preview-head {
+      background: #F9FAFB;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .preview-meta {
+      padding: 10px 12px;
+      border-bottom: 1px dashed var(--border);
+      font-size: 12.5px;
+      color: #374151;
+      background: #fff;
+    }
+    .preview-meta div { margin-bottom: 3px; }
+    .preview-body { padding: 14px 12px; font-size: 13.5px; line-height: 1.6; background: #fff; }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tab.active { background: var(--ntk-red); border-color: var(--ntk-red); color: #fff; }
+    .search-input {
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 12.5px;
+      width: 210px;
+    }
+    .table-wrap {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: auto;
+      max-height: 540px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      background: #F9FAFB;
+      font-size: 12px;
+      color: var(--muted);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      white-space: nowrap;
+    }
+    tr:hover td { background: #FAFAFB; }
+    tr.total-row td { background: #F9FAFB; font-weight: 700; border-top: 2px solid var(--border); }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .badge-sent { background: #ECFDF5; color: #047857; }
+    .badge-pending { background: var(--amber-bg); color: var(--amber-text); }
+
+    .diff-pos {
+      background: var(--green-bg);
+      color: var(--green-text);
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      display: inline-block;
+      min-width: 36px;
+      text-align: center;
+    }
+    .diff-neg {
+      background: var(--red-bg);
+      color: var(--red-text);
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      display: inline-block;
+      min-width: 36px;
+      text-align: center;
+    }
+    .diff-zero {
+      color: var(--muted);
+      font-weight: 600;
+      display: inline-block;
+      min-width: 36px;
+      text-align: center;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 0.9fr 1.4fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .action-bar {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 12px;
+      max-width: 460px;
+      width: 100%;
+      overflow: hidden;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+    }
+    .modal-head { background: var(--ntk-red); color: #fff; padding: 14px 18px; font-weight: 700; }
+    .modal-body { padding: 18px; font-size: 13.5px; line-height: 1.6; }
+    .modal-foot {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #18181B;
+      color: #fff;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      display: none;
+      z-index: 200;
+      max-width: 420px;
+    }
+    .toast.error { background: #B91C1C; }
+    .toast.show { display: block; }
+
+    @media (max-width: 1150px) {
+      .workspace, .summary-grid { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="ntk-badge">NTK</div>
+      <div class="brand-text">
+        <div class="brand-title">Daily Work Hub</div>
+        <div class="brand-sub">NTK Academic Group</div>
+        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.17</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <div class="nav-section">Tools</div>
+      <button class="nav-item active" id="nav-emails" type="button" onclick="switchTool('emails')">
+        <span>&#9993;</span>
+        <span class="nav-label">Dropped Student Emails</span>
+      </button>
+      <button class="nav-item" id="nav-enrollment" type="button" onclick="switchTool('enrollment')">
+        <span>&#128202;</span>
+        <span class="nav-label">Course Enrollment Analysis</span>
+      </button>
+      <button class="nav-item" id="nav-comments" type="button" onclick="switchTool('comments')">
+        <span>&#128172;</span>
+        <span class="nav-label">Combine Teacher Comments</span>
+      </button>
+      <button class="nav-item" id="nav-tracker" type="button" onclick="switchTool('tracker')">
+        <span>&#128221;</span>
+        <span class="nav-label">Teacher Remarks</span>
+      </button>
+      <button class="nav-item" id="nav-dispatcher" type="button" onclick="switchTool('dispatcher')">
+        <span>&#128640;</span>
+        <span class="nav-label">Report Dispatcher</span>
+      </button>
+      <button class="nav-item" id="nav-feedback" type="button" onclick="switchTool('feedback')">
+        <span>&#128203;</span>
+        <span class="nav-label">Course Feedback</span>
+      </button>
+      <button class="nav-item" id="nav-vault" type="button" onclick="switchTool('vault')">
+        <span>&#128273;</span>
+        <span class="nav-label">Quick Links &amp; Vault</span>
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="nav-item" type="button" onclick="toggleSidebar()">
+        <span>&#9776;</span>
+        <span class="nav-label">Collapse Menu</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <!-- ==================== TAB 1: DROPPED STUDENT EMAILS ==================== -->
+    <div class="view-panel active" id="view-emails">
+      <header class="topbar">
+        <div class="page-title">
+          <h1>Dropped Student Email Automator</h1>
+          <p>Select the report month &amp; reply deadline — subject and template update automatically.</p>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="kpi-grid">
+          <div class="kpi"><div class="kpi-label">Total Teachers</div><div class="kpi-val" id="kpiTotal">0</div></div>
+          <div class="kpi"><div class="kpi-label">Pending (<span id="kpiMonthLabel"></span>)</div><div class="kpi-val" id="kpiPending">0</div></div>
+          <div class="kpi"><div class="kpi-label">Sent (<span id="kpiMonthLabel2"></span>)</div><div class="kpi-val" id="kpiSent">0</div></div>
+          <div class="kpi"><div class="kpi-label">Selected to Send</div><div class="kpi-val" id="kpiSelected">0</div></div>
+        </div>
+
+        <div class="workspace">
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Monthly Email Template &amp; Live Preview</h2>
+              <button class="btn btn-soft btn-sm" id="saveTemplateBtn" onclick="saveTemplate()">Save Defaults</button>
+            </div>
+            <div class="card-body">
+              <div class="field">
+                <label for="ccInput">CC List</label>
+                <input id="ccInput" type="text" oninput="renderPreview()" />
+              </div>
+              <div class="field">
+                <label for="subjectInput">
+                  <span>Subject Template</span>
+                  <span class="token-bar">
+                    <button class="btn btn-sm" type="button" onclick="insertToken('subjectInput', '{Month}')">+ {Month}</button>
+                  </span>
+                </label>
+                <input id="subjectInput" type="text" oninput="renderPreview()" />
+              </div>
+
+              <div class="date-row">
+                <div class="field">
+                  <label for="reportMonthSelect">Report Month ({Month})</label>
+                  <select id="reportMonthSelect" onchange="onMonthChanged()"></select>
+                </div>
+                <div class="field">
+                  <label for="deadlineDateInput">Reply Deadline ({Deadline})</label>
+                  <input id="deadlineDateInput" type="date" onchange="renderPreview()" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="templateInput">
+                  <span>Message Template</span>
+                  <span class="token-bar">
+                    <button class="btn btn-sm" type="button" onclick="insertToken('templateInput', '{Name}')">+ {Name}</button>
+                    <button class="btn btn-sm" type="button" onclick="insertToken('templateInput', '{Deadline}')">+ {Deadline}</button>
+                    <button class="btn btn-sm" type="button" onclick="insertToken('templateInput', '{Link}')">+ {Link}</button>
+                  </span>
+                </label>
+                <textarea id="templateInput" oninput="renderPreview()"></textarea>
+              </div>
+
+              <div class="preview-box">
+                <div class="preview-head">
+                  <strong>Live Preview</strong>
+                  <select id="previewSelect" onchange="renderPreview()" style="width:auto; padding:4px 8px; font-size:12px;"></select>
+                </div>
+                <div class="preview-meta">
+                  <div><strong>To:</strong> <span id="prevTo">-</span></div>
+                  <div><strong>CC:</strong> <span id="prevCc">-</span></div>
+                  <div><strong>Subject:</strong> <span id="prevSubject">-</span></div>
+                </div>
+                <div class="preview-body" id="prevBody"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Teachers (<span id="teacherCountTitle">0</span>)</h2>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn btn-soft btn-sm" type="button" onclick="openAddTeacherModal()">+ Add Teacher</button>
+                <button class="btn btn-sm" type="button" onclick="selectPending()">Select Pending</button>
+                <button class="btn btn-sm" type="button" onclick="clearSelection()">Clear</button>
+                <button class="btn btn-sm" type="button" onclick="resetCurrentMonth()">Reset Month</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="toolbar">
+                <div class="tabs">
+                  <button class="tab active" data-filter="all" onclick="setFilter('all', this)">All</button>
+                  <button class="tab" data-filter="pending" onclick="setFilter('pending', this)">Pending</button>
+                  <button class="tab" data-filter="sent" onclick="setFilter('sent', this)">Sent</button>
+                </div>
+                <input class="search-input" id="searchInput" type="text" placeholder="Search name or email..." oninput="renderTable()" />
+              </div>
+
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th style="width:34px;"><input type="checkbox" id="masterCheck" onchange="toggleVisibleCheckboxes(this.checked)" /></th>
+                      <th>Teacher</th>
+                      <th>Sheet Link</th>
+                      <th>Status</th>
+                      <th style="width:44px; text-align:center;">Del</th>
+                    </tr>
+                  </thead>
+                  <tbody id="recipientTbody">
+                    <tr><td colspan="5" style="text-align:center; padding:24px; color:#6B7280;">Loading teachers...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="action-bar">
+                <span id="selectionSummary" style="font-size:12.5px; color:#6B7280;">0 teachers selected</span>
+                <button class="btn btn-primary" id="sendBtn" onclick="openConfirmModal()" disabled>Send Selected Emails</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 2: COURSE ENROLLMENT ANALYSIS ==================== -->
+    <div class="view-panel" id="view-enrollment">
+      <header class="topbar">
+        <div class="page-title">
+          <h1>Course Enrollment Analysis</h1>
+          <p>Reads directly from KLN Student Base (read-only) — compares peak session enrollment &amp; drop rates.</p>
+        </div>
+        <div class="sheet-bar">
+          <input id="studentBaseInput" type="text" placeholder="Paste KLN Student Base Google Sheet URL or ID..." />
+          <button class="btn btn-primary" id="connectSbBtn" onclick="connectStudentBaseUi()">Connect &amp; Save</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="connected-bar" id="sbConnectedBar">
+          <span>Connected Source: <strong id="sbConnectedName"></strong> (<span id="sbMonthCount">0</span> monthly tabs found)</span>
+          <a id="sbConnectedLink" href="#" target="_blank" rel="noopener">Open Student Base &#8599;</a>
+        </div>
+
+        <section class="card">
+          <div class="card-body">
+            <div class="controls-row">
+              <div class="field">
+                <label for="enrMonth1">Month 1 (Baseline)</label>
+                <select id="enrMonth1" disabled><option value="">Connect Student Base first...</option></select>
+              </div>
+              <div class="field">
+                <label for="enrMonth2">Month 2 (Compare)</label>
+                <select id="enrMonth2" disabled><option value="">Connect Student Base first...</option></select>
+              </div>
+              <div class="field">
+                <label for="enrFilterType">Course Type</label>
+                <select id="enrFilterType">
+                  <option value="ALL">All Courses</option>
+                  <option value="REGULAR">Regular Only</option>
+                  <option value="INTENSIVE">Intensive Only</option>
+                  <option value="DRILLING">Drilling Only</option>
+                </select>
+              </div>
+              <button class="btn btn-primary" id="runAnalysisBtn" onclick="runEnrollmentUi()" disabled>Run Analysis</button>
+              <button class="btn btn-soft" id="exportSheetBtn" onclick="exportEnrollmentUi()" disabled>Save to Course Analysis Sheet</button>
+            </div>
+          </div>
+        </section>
+
+        <div id="enrResultsArea" style="display:none;">
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-label" id="enrKpiM1Label">Month 1 Total</div>
+              <div class="kpi-val" id="enrKpiM1Val">0</div>
+              <div class="kpi-sub" id="enrKpiM1Sub">-</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label" id="enrKpiM2Label">Month 2 Total</div>
+              <div class="kpi-val" id="enrKpiM2Val">0</div>
+              <div class="kpi-sub" id="enrKpiM2Sub">-</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Net Change / Drop Rate</div>
+              <div class="kpi-val" id="enrKpiNetVal">0%</div>
+              <div class="kpi-sub" id="enrKpiNetSub">-</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Gross Student Drop Rate</div>
+              <div class="kpi-val" id="enrKpiGrossVal">0%</div>
+              <div class="kpi-sub" id="enrKpiGrossSub">-</div>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <div class="tabs">
+              <button class="tab active" id="enrViewProgram" onclick="setEnrViewMode('program', this)">By Program (IB / Core / UK)</button>
+              <button class="tab" id="enrViewDept" onclick="setEnrViewMode('dept', this)">By Department (Math, Chem, Bio...)</button>
+            </div>
+            <div id="enrExportLinkWrap" style="font-size:13px;"></div>
+          </div>
+
+          <div class="summary-grid">
+            <section class="card">
+              <div class="card-header">
+                <h2 class="card-title">1. Summary Overview (All Courses Combined)</h2>
+              </div>
+              <div class="card-body" style="padding:0;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Metric</th>
+                      <th id="ovAllHead">All Courses</th>
+                      <th>Active Only*</th>
+                    </tr>
+                  </thead>
+                  <tbody id="enrOverviewTbody"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <h2 class="card-title" id="enrBreakdownTitle">2. Breakdown by Program</h2>
+              </div>
+              <div class="card-body" style="padding:0;">
+                <div style="overflow:auto;">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th id="bdGroupCol">Program</th>
+                        <th>Courses</th>
+                        <th id="bdM1Col">M1</th>
+                        <th id="bdM2Col">M2</th>
+                        <th>M1 Avg (All/Act)</th>
+                        <th>M2 Avg (All/Act)</th>
+                        <th>Net Chg</th>
+                        <th>Net Drop</th>
+                        <th>Gross Drop*</th>
+                      </tr>
+                    </thead>
+                    <tbody id="enrBreakdownTbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Detailed Course Tracker (<span id="enrCourseCount">0</span> courses)</h2>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <select id="enrGroupFilter" onchange="renderEnrCourseTable()" style="padding:6px 10px; border:1px solid var(--border); border-radius:8px; font-size:12.5px;">
+                  <option value="ALL">All Groups</option>
+                </select>
+                <select id="enrDiffFilter" onchange="renderEnrCourseTable()" style="padding:6px 10px; border:1px solid var(--border); border-radius:8px; font-size:12.5px;">
+                  <option value="ALL">All Diffs</option>
+                  <option value="NEG">Dropped (&lt; 0)</option>
+                  <option value="POS">Gained (&gt; 0)</option>
+                  <option value="ZERO">No Change (0)</option>
+                </select>
+                <input class="search-input" id="enrSearchInput" type="text" placeholder="Search remark, bill, teacher..." oninput="renderEnrCourseTable()" />
+              </div>
+            </div>
+            <div class="card-body" style="padding:0;">
+              <div class="table-wrap" style="border:none; border-radius:0;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th id="ctGroupCol">Program</th>
+                      <th>Lesson Remark</th>
+                      <th>Bill Name</th>
+                      <th>Main Teacher</th>
+                      <th>Level</th>
+                      <th id="ctM1Col">M1 Max</th>
+                      <th id="ctM2Col">M2 Max</th>
+                      <th>Diff.</th>
+                    </tr>
+                  </thead>
+                  <tbody id="enrCourseTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 3: COMBINE TEACHER COMMENTS ==================== -->
+    <div class="view-panel" id="view-comments">
+      <header class="topbar">
+        <div class="page-title">
+          <h1>Combine Teacher Comments</h1>
+          <p>Pulls Column O (Comments from Academic) from each teacher's sheet into your master dropped-student sheet.</p>
+        </div>
+        <div class="sheet-bar">
+          <input id="masterDroppedInput" type="text" placeholder="Paste Master Dropped Student Google Sheet URL..." />
+          <button class="btn btn-primary" id="connectMasterBtn" onclick="connectMasterDroppedUi(false)">Connect &amp; Load Tabs</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="error-banner" id="cmConnectError"></div>
+        <div class="connected-bar" id="masterConnectedBar">
+          <span>Connected Master Sheet: <strong id="masterConnectedName"></strong></span>
+          <a id="masterConnectedLink" href="#" target="_blank" rel="noopener">Open Master Sheet &#8599;</a>
+        </div>
+
+        <section class="card">
+          <div class="card-body">
+            <div class="controls-row">
+              <div class="field">
+                <label for="cmTabSelect">Target Tab in Master Sheet</label>
+                <select id="cmTabSelect" onchange="loadMasterTabPeriodsUi(false)" disabled>
+                  <option value="">Connect Master Sheet first...</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cmPeriodSelect">Comparison Period (Column A)</label>
+                <select id="cmPeriodSelect" disabled>
+                  <option value="">Select a tab first...</option>
+                </select>
+              </div>
+              <button class="btn btn-primary" id="runCombineBtn" onclick="runCombineCommentsUi()" disabled>1. Combine Teacher Comments</button>
+              <button class="btn btn-soft" id="runInvestigateBtn" onclick="runDropInvestigationUi()" disabled>2. Investigate Drop Reasons</button>
+              <button class="btn" id="saveDropSummaryBtn" onclick="saveDropSummaryUi()" disabled>Save Summary Tab</button>
+            </div>
+          </div>
+        </section>
+
+        <div id="cmResultsArea" style="display:none;">
+          <div class="kpi-grid">
+            <div class="kpi"><div class="kpi-label">Teacher Sheets Scanned</div><div class="kpi-val" id="cmKpiScanned">0</div></div>
+            <div class="kpi"><div class="kpi-label">Comments Found (Period)</div><div class="kpi-val" id="cmKpiLoaded">0</div></div>
+            <div class="kpi"><div class="kpi-label">New Comments Inserted</div><div class="kpi-val" id="cmKpiInserted" style="color:var(--ntk-red);">0</div></div>
+            <div class="kpi"><div class="kpi-label">Preserved Existing (Green)</div><div class="kpi-val" id="cmKpiPreserved" style="color:#047857;">0</div></div>
+          </div>
+        </div>
+
+        <div class="workspace">
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Teacher Sheets (<span id="cmTeacherCount">0</span> — Synced with Tab 1)</h2>
+              <button class="btn btn-soft btn-sm" type="button" onclick="openAddTeacherModal()">+ Add Teacher</button>
+            </div>
+            <div class="card-body">
+              <div class="toolbar">
+                <span style="font-size:12.5px; color:#6B7280;">Reads Col O (Comments from Academic) from each sheet.</span>
+                <input class="search-input" id="cmTeacherSearch" type="text" placeholder="Search teacher..." oninput="renderCmTeacherTable()" />
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Teacher</th>
+                      <th>Google Sheet Link</th>
+                      <th style="width:44px; text-align:center;">Del</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cmTeacherTbody">
+                    <tr><td colspan="3" style="text-align:center; padding:20px; color:#6B7280;">Loading teachers...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Merge Results &amp; Inserted Comments</h2>
+              <span id="cmResultBadge" style="font-size:12px; color:#6B7280;">Run combine to view results</span>
+            </div>
+            <div class="card-body">
+              <div id="cmErrorsBox" style="display:none; background:#FEF2F2; border:1px solid #FECACA; color:#991B1B; padding:10px 12px; border-radius:8px; font-size:12.5px; margin-bottom:12px;"></div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Row</th>
+                      <th>Teacher</th>
+                      <th>Student</th>
+                      <th>Inserted Comment (Col O)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cmInsertedTbody">
+                    <tr><td colspan="4" style="text-align:center; padding:24px; color:#6B7280;">No merge run yet. Select a tab &amp; period above and click <strong>Combine Teacher Comments</strong>.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- ==================== DROP REASON INVESTIGATION DASHBOARD ==================== -->
+        <div id="dropInvArea" style="display:none; margin-top:20px; border-top:2px solid var(--ntk-red-border); padding-top:18px;">
+          <div class="toolbar" style="margin-bottom:14px;">
+            <div>
+              <h2 style="margin:0; font-size:17px;">Drop Reason Investigation &amp; Academic vs. ES Review</h2>
+              <span id="diSubtitle" style="font-size:12.5px; color:var(--muted);"></span>
+            </div>
+            <label style="display:flex; align-items:center; gap:8px; background:var(--ntk-red-soft); border:1px solid var(--ntk-red-border); padding:7px 12px; border-radius:8px; font-size:12.5px; font-weight:600; color:var(--ntk-red-dark); cursor:pointer;">
+              <input type="checkbox" id="diExcludeNonChurn" checked onchange="renderDropInvestigation()" />
+              <span>Exclude Substitute &amp; Switched Teacher (True Churn)</span>
+            </label>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi"><div class="kpi-label">Total Drops Shown</div><div class="kpi-val" id="diKpiTotal">0</div><div class="kpi-sub" id="diKpiExcludedSub">0 non-churn hidden</div></div>
+            <div class="kpi"><div class="kpi-label">Controllable Attrition</div><div class="kpi-val" id="diKpiControllable" style="color:var(--ntk-red);">0</div><div class="kpi-sub" id="diKpiCtrlPct">0% of drops</div></div>
+            <div class="kpi"><div class="kpi-label">Lost Teaching Hours</div><div class="kpi-val" id="diKpiHours">0</div><div class="kpi-sub">Total hours in period</div></div>
+            <div class="kpi"><div class="kpi-label">Missing Remarks</div><div class="kpi-val" id="diKpiMissing">0</div><div class="kpi-sub" id="diKpiMissingSub">Acad: 0 | ES: 0</div></div>
+          </div>
+
+          <div class="workspace">
+            <section class="card">
+              <div class="card-header">
+                <h2 class="card-title">1. Drop Reason Breakdown</h2>
+              </div>
+              <div class="card-body" style="padding:0;">
+                <div style="overflow:auto;">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Macro Area</th>
+                        <th>Category</th>
+                        <th>Drops</th>
+                        <th>%</th>
+                        <th>Hours</th>
+                      </tr>
+                    </thead>
+                    <tbody id="diCatTbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <h2 class="card-title">2. Teacher Impact Breakdown</h2>
+              </div>
+              <div class="card-body" style="padding:0;">
+                <div class="table-wrap" style="border:none; border-radius:0; max-height:360px;">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Teacher</th>
+                        <th>Total</th>
+                        <th>Controllable</th>
+                        <th>Lost Hrs</th>
+                        <th>No Acad.</th>
+                      </tr>
+                    </thead>
+                    <tbody id="diTeacherTbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">3. Dropped Students — Academic vs. ES Remarks (<span id="diRowCount">0</span>)</h2>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <div class="tabs">
+                  <button class="tab active" data-difilter="all" onclick="setDiFilter('all', this)">All</button>
+                  <button class="tab" data-difilter="controllable" onclick="setDiFilter('controllable', this)">Controllable</button>
+                  <button class="tab" data-difilter="missingAcad" onclick="setDiFilter('missingAcad', this)">Missing Acad.</button>
+                  <button class="tab" data-difilter="missingEs" onclick="setDiFilter('missingEs', this)">Missing ES</button>
+                </div>
+                <input class="search-input" id="diSearchInput" type="text" placeholder="Search student, teacher, remark..." oninput="renderDiStudentTable()" />
+              </div>
+            </div>
+            <div class="card-body" style="padding:0;">
+              <div class="table-wrap" style="border:none; border-radius:0; max-height:520px;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Student</th>
+                      <th>Teacher / Type</th>
+                      <th>Category</th>
+                      <th>Academic Remark</th>
+                      <th>ES Remark</th>
+                      <th style="width:86px;">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="diStudentTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 4: TEACHER REMARKS & REVIEW HISTORY ==================== -->
+    <div class="view-panel" id="view-tracker">
+      <header class="topbar">
+        <div class="page-title">
+          <h1>Teacher Remarks &amp; Action Log</h1>
+          <p>Spreadsheet-style checklist for your teachers — save snapshots below for future review.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn" id="ttDownloadCsvBtn" type="button" onclick="downloadTrackerCsvUi(false)">Download CSV</button>
+          <button class="btn" id="ttSaveDraftBtn" type="button" onclick="saveTrackerDraftUi()">Save Draft</button>
+          <button class="btn btn-primary" id="ttSaveSnapBtn" type="button" onclick="saveTrackerSnapshotUi()">Save to Review History</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="kpi-grid">
+          <div class="kpi"><div class="kpi-label">Total Teachers</div><div class="kpi-val" id="ttKpiTotal">0</div></div>
+          <div class="kpi"><div class="kpi-label">Marked Done</div><div class="kpi-val" id="ttKpiDone" style="color:#047857;">0</div></div>
+          <div class="kpi"><div class="kpi-label">With Remarks</div><div class="kpi-val" id="ttKpiRemarked" style="color:var(--ntk-red);">0</div></div>
+          <div class="kpi"><div class="kpi-label">Saved Reviews</div><div class="kpi-val" id="ttKpiHistory">0</div></div>
+        </div>
+
+        <!-- Working Spreadsheet Card -->
+        <section class="card">
+          <div class="card-header">
+            <div style="display:flex; align-items:center; gap:10px; flex:1; min-width:260px;">
+              <input id="ttTaskTitle" type="text" placeholder="Task / Review Title (e.g. 2026 Dec Check-in, Winter Intensive Briefing)..." style="flex:1; max-width:460px; padding:8px 11px; border:1px solid var(--border); border-radius:8px; font-size:13.5px; font-weight:600;" />
+              <span id="ttDraftSavedBadge" style="font-size:12px; color:var(--muted);"></span>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <label style="display:flex; align-items:center; gap:5px; font-size:12px; color:var(--muted); cursor:pointer;">
+                <input type="checkbox" id="ttResetAfterSave" />
+                <span>Clear grid after saving</span>
+              </label>
+              <button class="btn btn-sm" type="button" onclick="loadTrackerDataUi()">Refresh</button> <button class="btn btn-sm" type="button" onclick="clearTrackerGridUi()">Clear Grid</button>
+              <input class="search-input" id="ttSearchInput" type="text" placeholder="Filter teacher..." oninput="renderTrackerGrid()" style="width:170px;" />
+            </div>
+          </div>
+          <div class="card-body" style="padding:0;">
+            <div class="table-wrap" style="border:none; border-radius:0; max-height:460px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:54px; text-align:center;">Done</th>
+                    <th style="width:190px;">Teacher</th>
+                    <th style="width:160px;">Status</th>
+                    <th>Remark / Action Taken</th>
+                  </tr>
+                </thead>
+                <tbody id="ttGridTbody">
+                  <tr><td colspan="4" style="text-align:center; padding:24px; color:#6B7280;">Loading teachers...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Saved Review History Section (Same Tab) -->
+        <div class="workspace" style="grid-template-columns: 0.85fr 1.35fr;">
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Saved Reviews for Future Reference (<span id="ttHistoryCount">0</span>)</h2>
+            </div>
+            <div class="card-body" style="padding:0;">
+              <div class="table-wrap" style="border:none; border-radius:0; max-height:420px;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Saved Review</th>
+                      <th style="width:72px;">Done</th>
+                      <th style="width:42px; text-align:center;">Del</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ttHistoryTbody">
+                    <tr><td colspan="3" style="text-align:center; padding:24px; color:#6B7280;">No saved reviews yet. Click <strong>Save to Review History</strong> above to archive a snapshot.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" id="ttViewerTitle">Select a Saved Review to Inspect</h2>
+                <div id="ttViewerMeta" style="font-size:12px; color:var(--muted); margin-top:2px;"></div>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;"><button class="btn btn-sm" id="ttDownloadSnapCsvBtn" type="button" onclick="downloadTrackerCsvUi(true)" style="display:none;">Download CSV</button><button class="btn btn-soft btn-sm" id="ttLoadToEditorBtn" type="button" onclick="loadSnapshotToEditorUi()" style="display:none;">Load into Editor</button></div>
+            </div>
+            <div class="card-body" style="padding:0;">
+              <div class="table-wrap" style="border:none; border-radius:0; max-height:420px;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th style="width:52px; text-align:center;">Done</th>
+                      <th style="width:160px;">Teacher</th>
+                      <th style="width:120px;">Status</th>
+                      <th>Saved Remark</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ttViewerTbody">
+                    <tr><td colspan="4" style="text-align:center; padding:24px; color:#6B7280;">Click any saved review on the left to view its remarks.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 5: REPORT DISPATCHER ==================== -->
+    <div class="view-panel" id="view-dispatcher">
+      <header class="topbar">
+        <div class="page-title">
+          <h1>Report Dispatcher (Student Base)</h1>
+          <p>Auto-detects CO-PLW &amp; Multi-Teacher schedules from KLN Student Base and emails formatted tables to teachers.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-soft" id="rdSaveCfgBtn" type="button" onclick="saveRdConfigUi()">Save Templates &amp; CC</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="error-banner" id="rdErrorBanner"></div>
+
+        <!-- Filter & Date Range Card -->
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">1. Select Period &amp; Arrangement Type (from KLN Student Base)</h2>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-soft btn-sm" type="button" onclick="applyRdWinterPreset(1)">Winter Round 1 (Dec 14–21)</button>
+              <button class="btn btn-soft btn-sm" type="button" onclick="applyRdWinterPreset(2)">Winter Round 2 (Dec 22–30)</button>
+              <button class="btn btn-sm" type="button" onclick="clearRdDates()">Full Month</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="controls-row">
+              <div class="field" style="max-width:170px;">
+                <label for="rdMonthSelect">Student Base Tab</label>
+                <select id="rdMonthSelect" disabled><option value="">Connect Student Base in Tab 2...</option></select>
+              </div>
+              <div class="field" style="max-width:165px;">
+                <label for="rdStartDate">Start Date</label>
+                <input id="rdStartDate" type="date" value="2026-12-14" />
+              </div>
+              <div class="field" style="max-width:165px;">
+                <label for="rdEndDate">End Date</label>
+                <input id="rdEndDate" type="date" value="2026-12-21" />
+              </div>
+              <div class="field" style="min-width:210px;">
+                <label for="rdScenarioSelect">Arrangement Type</label>
+                <select id="rdScenarioSelect" onchange="onRdScenarioChanged()">
+                  <option value="co_plw">1. CO-PLW Only (Use Course Materials)</option>
+                  <option value="multi_teacher">2. Multi-Teacher Transition (2+ Teachers)</option>
+                  <option value="both">3. Mix of Both (CO-PLW + Multi-Teacher)</option>
+                  <option value="all">4. All Lessons in Date Range</option>
+                </select>
+              </div>
+              <div class="field" style="max-width:200px;">
+                <label for="rdGroupingSelect">Group Emails By</label>
+                <select id="rdGroupingSelect">
+                  <option value="student_and_bill" selected>Student &amp; Course Name</option>
+                  <option value="bill_name">Course Name (All Students)</option>
+                  <option value="student">Student</option>
+                </select>
+              </div>
+              <div class="field" style="max-width:190px;">
+                <label for="rdBillSearch">Filter Course / Student</label>
+                <input id="rdBillSearch" type="text" placeholder="e.g. Winter, Chem..." />
+              </div>
+              <button class="btn btn-primary" id="rdScanBtn" type="button" onclick="scanRdGroupsUi()" disabled>Scan &amp; Build Groups</button>
+            </div>
+          </div>
+        </section>
+
+        <div class="workspace" style="grid-template-columns: 0.9fr 1.3fr;">
+          <!-- Left: Email Template Editor -->
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">2. Email Template (<span id="rdTplBadge">CO-PLW</span>)</h2>
+            </div>
+            <div class="card-body">
+              <div class="field">
+                <label for="rdCcInput">CC List</label>
+                <input id="rdCcInput" type="text" />
+              </div>
+              <div class="field">
+                <label for="rdSubjectInput">Subject Prefix</label>
+                <input id="rdSubjectInput" type="text" oninput="syncCurrentRdTemplate()" />
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label for="rdBodyInput">Message Body (HTML schedule table is appended automatically)</label>
+                <textarea id="rdBodyInput" style="min-height:190px;" oninput="syncCurrentRdTemplate()"></textarea>
+              </div>
+            </div>
+          </section>
+
+          <!-- Right: Matched Groups Checklist -->
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">3. Matched Email Groups (<span id="rdGroupCount">0</span>)</h2>
+              <div style="display:flex; gap:6px;">
+                <button class="btn btn-sm" type="button" onclick="rdSelectAll(true)">Select All</button>
+                <button class="btn btn-sm" type="button" onclick="rdSelectAll(false)">Clear</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="rdUnmatchedBox" style="display:none; background:#FFFBEB; border:1px solid #FDE68A; color:#92400E; padding:9px 12px; border-radius:8px; font-size:12.5px; margin-bottom:12px;"></div>
+              <div class="table-wrap" style="max-height:420px;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th style="width:34px;"><input type="checkbox" id="rdMasterCheck" onchange="rdSelectAll(this.checked)" /></th>
+                      <th>Course / Student</th>
+                      <th>Teachers (To)</th>
+                      <th style="width:74px;">Type</th>
+                      <th style="width:68px;">Preview</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rdGroupsTbody">
+                    <tr><td colspan="5" style="text-align:center; padding:24px; color:#6B7280;">Pick a date range &amp; arrangement type above, then click <strong>Scan &amp; Build Groups</strong>.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="action-bar">
+                <span id="rdSelectionSummary" style="font-size:12.5px; color:#6B7280;">0 group(s) selected</span>
+                <button class="btn btn-primary" id="rdSendBtn" type="button" onclick="sendRdSelectedUi()" disabled>Send Selected Reports</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 6: COURSE FEEDBACK REQUESTS ==================== -->
+    <div class="view-panel" id="view-feedback">
+      <header class="topbar">
+        <div class="page-title">
+          <h1>Course Feedback Requests</h1>
+          <p>Send seasonal feedback requests by Season, Round &amp; Course directly from KLN Student Base.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-soft" id="cfSaveCfgBtn" type="button" onclick="saveCfConfigUi()">Save Template Defaults</button>
+          <button class="btn" type="button" onclick="resetCfSentUi()">Reset Round Status</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="error-banner" id="cfErrorBanner"></div>
+
+        <!-- Season, Round & Date Filter Card -->
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">1. Select Season, Round &amp; Date Range</h2>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-soft btn-sm" type="button" onclick="applyCfWinterPreset(1)">Winter Round 1 (Dec 14–21)</button>
+              <button class="btn btn-soft btn-sm" type="button" onclick="applyCfWinterPreset(2)">Winter Round 2 (Dec 22–30)</button>
+              <button class="btn btn-sm" type="button" onclick="clearCfDates()">Full Month</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="controls-row">
+              <div class="field" style="max-width:155px;">
+                <label for="cfSeasonSelect">Season ({Season})</label>
+                <select id="cfSeasonSelect" onchange="onCfSeasonChanged()">
+                  <option value="Winter">Winter (2 Rounds)</option>
+                  <option value="Easter">Easter (2 Rounds)</option>
+                  <option value="Summer">Summer (3 Rounds)</option>
+                  <option value="October">October (1 Round)</option>
+                  <option value="CNY">CNY (1 Round)</option>
+                  <option value="Custom">Custom</option>
+                </select>
+              </div>
+              <div class="field" style="max-width:155px;">
+                <label for="cfRoundSelect">Round ({Round})</label>
+                <select id="cfRoundSelect" onchange="renderCfGroupsTable()"></select>
+              </div>
+              <div class="field" style="max-width:155px;">
+                <label for="cfMonthSelect">Student Base Tab</label>
+                <select id="cfMonthSelect" disabled><option value="">Connect Tab 2...</option></select>
+              </div>
+              <div class="field" style="max-width:155px;">
+                <label for="cfStartDate">Start Date</label>
+                <input id="cfStartDate" type="date" value="2026-12-14" />
+              </div>
+              <div class="field" style="max-width:155px;">
+                <label for="cfEndDate">End Date</label>
+                <input id="cfEndDate" type="date" value="2026-12-21" />
+              </div>
+              <div class="field" style="max-width:165px;">
+                <label for="cfTypeFilter">Lesson Type</label>
+                <select id="cfTypeFilter">
+                  <option value="INTENSIVE_CO" selected>Courses (CO / CO-PLW)</option>
+                  <option value="CO_PLW">CO-PLW Only</option>
+                  <option value="ALL">All Lessons</option>
+                </select>
+              </div>
+              <div class="field" style="max-width:175px;">
+                <label for="cfGroupingSelect">Group By</label>
+                <select id="cfGroupingSelect">
+                  <option value="course_teacher" selected>Course + Teacher</option>
+                  <option value="teacher">Teacher (All Courses)</option>
+                  <option value="student_course">Student + Course</option>
+                </select>
+              </div>
+              <div class="field" style="max-width:175px;">
+                <label for="cfCourseSearch">Filter Course</label>
+                <input id="cfCourseSearch" type="text" placeholder="e.g. Winter, Chem..." />
+              </div>
+              <button class="btn btn-primary" id="cfScanBtn" type="button" onclick="scanCfGroupsUi()" disabled>Scan Courses</button>
+            </div>
+          </div>
+        </section>
+
+        <div class="workspace" style="grid-template-columns: 0.9fr 1.3fr;">
+          <!-- Left: Feedback Template Editor -->
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">2. Feedback Email Template</h2>
+            </div>
+            <div class="card-body">
+              <div class="field">
+                <label for="cfCcInput">CC List</label>
+                <input id="cfCcInput" type="text" />
+              </div>
+              <div class="date-row">
+                <div class="field">
+                  <label for="cfDeadlineInput">Reply Deadline ({Deadline})</label>
+                  <input id="cfDeadlineInput" type="date" value="2026-12-23" />
+                </div>
+                <div class="field">
+                  <label for="cfLinkInput">Feedback Form / Sheet Link ({Link})</label>
+                  <input id="cfLinkInput" type="url" placeholder="Optional URL..." />
+                </div>
+              </div>
+              <div class="field">
+                <label for="cfSubjectInput">
+                  <span>Subject Template</span>
+                  <span class="token-bar">
+                    <button class="btn btn-sm" type="button" onclick="insertToken('cfSubjectInput', '{Season}')">+ {Season}</button>
+                    <button class="btn btn-sm" type="button" onclick="insertToken('cfSubjectInput', '{Round}')">+ {Round}</button>
+                    <button class="btn btn-sm" type="button" onclick="insertToken('cfSubjectInput', '{Course}')">+ {Course}</button>
+                  </span>
+                </label>
+                <input id="cfSubjectInput" type="text" />
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label for="cfBodyInput">
+                  <span>Message Body</span>
+                  <span class="token-bar">
+                    <button class="btn btn-sm" type="button" onclick="insertToken('cfBodyInput', '{Teacher}')">+ {Teacher}</button>
+                    <button class="btn btn-sm" type="button" onclick="insertToken('cfBodyInput', '{Deadline}')">+ {Deadline}</button>
+                    <button class="btn btn-sm" type="button" onclick="insertToken('cfBodyInput', '{Link}')">+ {Link}</button>
+                  </span>
+                </label>
+                <textarea id="cfBodyInput" style="min-height:175px;"></textarea>
+              </div>
+            </div>
+          </section>
+
+          <!-- Right: Matched Courses Checklist -->
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">3. Feedback Batches (<span id="cfGroupCount">0</span>)</h2>
+              <div style="display:flex; gap:6px;">
+                <button class="btn btn-sm" type="button" onclick="cfSelectPending()">Select Pending</button>
+                <button class="btn btn-sm" type="button" onclick="cfSelectAll(false)">Clear</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="cfUnmatchedBox" style="display:none; background:#FFFBEB; border:1px solid #FDE68A; color:#92400E; padding:9px 12px; border-radius:8px; font-size:12.5px; margin-bottom:12px;"></div>
+              <div class="table-wrap" style="max-height:430px;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th style="width:34px;"><input type="checkbox" id="cfMasterCheck" onchange="cfSelectAll(this.checked)" /></th>
+                      <th>Course &amp; Students</th>
+                      <th>Teacher (To)</th>
+                      <th style="width:92px;">Status</th>
+                      <th style="width:68px;">Preview</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cfGroupsTbody">
+                    <tr><td colspan="5" style="text-align:center; padding:24px; color:#6B7280;">Select a Season, Round &amp; Date Range above, then click <strong>Scan Courses</strong>.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="action-bar">
+                <span id="cfSelectionSummary" style="font-size:12.5px; color:#6B7280;">0 batch(es) selected</span>
+                <button class="btn btn-primary" id="cfSendBtn" type="button" onclick="sendCfSelectedUi()" disabled>Send Feedback Requests</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 7: QUICK LINKS & VAULT ==================== -->
+    <div class="view-panel" id="view-vault">
+      <header class="topbar">
+        <div class="page-title">
+          <h1>Quick Links &amp; Credentials Vault</h1>
+          <p>Stored privately in your Google account (UserProperties) — masked by default with one-click copy.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn" type="button" onclick="openVaultBulkModal()">Bulk Import</button>
+          <button class="btn btn-primary" type="button" onclick="openVaultItemModal(null)">+ Add Entry</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="card">
+          <div class="card-header">
+            <div class="tabs" id="vaultCatTabs">
+              <button class="tab active" type="button" onclick="setVaultCat('All', this)">All</button>
+              <button class="tab" type="button" onclick="setVaultCat('Intranet & Forms', this)">Intranet &amp; Forms</button>
+              <button class="tab" type="button" onclick="setVaultCat('Email Accounts', this)">Email Accounts</button>
+              <button class="tab" type="button" onclick="setVaultCat('Wi-Fi & Network', this)">Wi-Fi &amp; Network</button>
+              <button class="tab" type="button" onclick="setVaultCat('Platforms & Portals', this)">Platforms &amp; Portals</button>
+              <button class="tab" type="button" onclick="setVaultCat('Other', this)">Other</button>
+            </div>
+            <input class="search-input" id="vaultSearchInput" type="text" placeholder="Search title, account, URL..." oninput="renderVaultTable()" />
+          </div>
+          <div class="card-body" style="padding:0;">
+            <div class="table-wrap" style="border:none; border-radius:0; max-height:600px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:140px;">Category</th>
+                    <th>Title / Link</th>
+                    <th>Account / Username</th>
+                    <th>Password / Passcode</th>
+                    <th>Notes</th>
+                    <th style="width:92px; text-align:center;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="vaultTbody">
+                  <tr><td colspan="6" style="text-align:center; padding:24px; color:#6B7280;">Loading vault...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+  <!-- Vault Add/Edit Modal -->
+  <div class="modal-backdrop" id="vaultItemModal">
+    <div class="modal">
+      <div class="modal-head" id="vaultModalTitle">Add Vault Entry</div>
+      <div class="modal-body">
+        <input type="hidden" id="vItemId" />
+        <div class="field">
+          <label for="vItemCat">Category</label>
+          <select id="vItemCat">
+            <option value="Intranet & Forms">Intranet &amp; Forms</option>
+            <option value="Email Accounts">Email Accounts</option>
+            <option value="Wi-Fi & Network">Wi-Fi &amp; Network</option>
+            <option value="Platforms & Portals">Platforms &amp; Portals</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="vItemTitle">Title / Label</label>
+          <input id="vItemTitle" type="text" placeholder="e.g. Student Wi-Fi, Chem Email, Progress Report" />
+        </div>
+        <div class="field">
+          <label for="vItemUrl">URL (Optional)</label>
+          <input id="vItemUrl" type="text" placeholder="https://..." />
+        </div>
+        <div class="field">
+          <label for="vItemUser">Username / Account / Email (Optional)</label>
+          <input id="vItemUser" type="text" placeholder="e.g. chem@ntk.edu.hk" />
+        </div>
+        <div class="field">
+          <label for="vItemPass">Password / Passcode (Optional)</label>
+          <input id="vItemPass" type="text" placeholder="Enter password or passcode" />
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="vItemNotes">Notes (Optional)</label>
+          <textarea id="vItemNotes" style="min-height:65px;" placeholder="e.g. Outlook app password, verification code..."></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" type="button" onclick="closeVaultItemModal()">Cancel</button>
+        <button class="btn btn-primary" id="vSaveBtn" type="button" onclick="submitVaultItemUi()">Save Entry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Vault Bulk Import Modal -->
+  <div class="modal-backdrop" id="vaultBulkModal">
+    <div class="modal" style="max-width:640px;">
+      <div class="modal-head">Bulk Import Links &amp; Credentials</div>
+      <div class="modal-body">
+        <p style="margin-top:0; font-size:12.5px; color:#6B7280;">
+          Paste your list below (separate each entry with a blank line). It will automatically detect URLs, emails/accounts, and passwords.
+        </p>
+        <div class="field">
+          <label for="vBulkCat">Default Category for Imported Items</label>
+          <select id="vBulkCat">
+            <option value="Other">Auto / Other</option>
+            <option value="Intranet & Forms">Intranet &amp; Forms</option>
+            <option value="Email Accounts">Email Accounts</option>
+            <option value="Wi-Fi & Network">Wi-Fi &amp; Network</option>
+            <option value="Platforms & Portals">Platforms &amp; Portals</option>
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="vBulkText">Paste Raw Text Here</label>
+          <textarea id="vBulkText" style="min-height:220px; font-family:monospace; font-size:12px;" placeholder="Paste your block of links and accounts here..."></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" type="button" onclick="closeVaultBulkModal()">Cancel</button>
+        <button class="btn btn-primary" id="vBulkBtn" type="button" onclick="submitVaultBulkUi()">Parse &amp; Import</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Course Feedback Preview Modal -->
+  <div class="modal-backdrop" id="cfPreviewModal">
+    <div class="modal" style="max-width:860px;">
+      <div class="modal-head">Course Feedback Email Preview</div>
+      <div class="modal-body" style="max-height:72vh; overflow:auto;">
+        <div style="background:#F9FAFB; padding:10px 12px; border-radius:8px; border:1px solid #E5E7EB; font-size:12.5px; margin-bottom:12px;">
+          <div><strong>To:</strong> <span id="cfPrevTo"></span></div>
+          <div><strong>CC:</strong> <span id="cfPrevCc"></span></div>
+          <div><strong>Subject:</strong> <span id="cfPrevSubject"></span></div>
+        </div>
+        <div id="cfPrevBody" style="margin-bottom:12px; font-size:13.5px; line-height:1.6;"></div>
+        <div id="cfPrevTable" style="overflow:auto;"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" type="button" onclick="closeCfPreviewModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Report Dispatcher Preview Modal -->
+  <div class="modal-backdrop" id="rdPreviewModal">
+    <div class="modal" style="max-width:860px;">
+      <div class="modal-head">Email Preview</div>
+      <div class="modal-body" style="max-height:72vh; overflow:auto;">
+        <div style="background:#F9FAFB; padding:10px 12px; border-radius:8px; border:1px solid #E5E7EB; font-size:12.5px; margin-bottom:12px;">
+          <div><strong>To:</strong> <span id="rdPrevTo"></span></div>
+          <div><strong>CC:</strong> <span id="rdPrevCc"></span></div>
+          <div><strong>Subject:</strong> <span id="rdPrevSubject"></span></div>
+        </div>
+        <div id="rdPrevBody" style="margin-bottom:12px; font-size:13.5px; line-height:1.6;"></div>
+        <div id="rdPrevTable" style="overflow:auto;"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" type="button" onclick="closeRdPreviewModal()">Close</button>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <!-- ES Quick-Log Modal -->
+  <div class="modal-backdrop" id="esLogModal">
+    <div class="modal">
+      <div class="modal-head">Log ES Follow-Up Note</div>
+      <div class="modal-body">
+        <div id="esLogStudentInfo" style="background:#F9FAFB; padding:9px 11px; border-radius:8px; border:1px solid #E5E7EB; font-size:12.5px; margin-bottom:12px;"></div>
+        <div class="field">
+          <label for="esLogStatus">Follow-Up Outcome</label>
+          <select id="esLogStatus">
+            <option value="Contacted - Rejoining">Contacted - Rejoining</option>
+            <option value="Pending OS Payment">Pending OS Payment</option>
+            <option value="Seat Released">Seat Released</option>
+            <option value="Switched Teacher / 1-to-1">Switched Teacher / 1-to-1</option>
+            <option value="Paused for Exam / Schedule">Paused for Exam / Schedule</option>
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="esLogNote">ES Follow-Up Note (Auto-stamped with today's date)</label>
+          <textarea id="esLogNote" style="min-height:90px;" placeholder="e.g., Confirmed with parent, resuming next month..."></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" type="button" onclick="closeEsLogModal()">Cancel</button>
+        <button class="btn btn-primary" id="saveEsLogBtn" type="button" onclick="submitEsQuickLogUi()">Save to Master Sheet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Teacher Modal -->
+  <div class="modal-backdrop" id="addTeacherModal">
+    <div class="modal">
+      <div class="modal-head">Add New Teacher</div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="newTeacherName">Teacher Name (used for {Name})</label>
+          <input id="newTeacherName" type="text" placeholder="e.g. Alex" />
+        </div>
+        <div class="field">
+          <label for="newTeacherEmail">Email Address (optional for Tab 3)</label>
+          <input id="newTeacherEmail" type="email" placeholder="e.g. alex.chan@ntk.edu.hk" />
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="newTeacherLink">Google Sheet Link</label>
+          <input id="newTeacherLink" type="url" placeholder="https://docs.google.com/spreadsheets/d/..." />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" type="button" onclick="closeAddTeacherModal()">Cancel</button>
+        <button class="btn btn-primary" id="saveTeacherBtn" type="button" onclick="submitNewTeacher()">Add Teacher</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Send Modal -->
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal">
+      <div class="modal-head">Confirm Sending Emails</div>
+      <div class="modal-body" id="confirmBody"></div>
+      <div class="modal-foot">
+        <button class="btn" type="button" onclick="closeConfirmModal()">Cancel</button>
+        <button class="btn btn-primary" id="confirmSendBtn" type="button" onclick="executeSend()">Send Now</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const MONTH_OPTIONS = [
+      '2026 Sep', '2026 Oct', '2026 Nov', '2026 Dec',
+      '2027 Jan', '2027 Feb', '2027 Mar', '2027 Apr',
+      '2027 May', '2027 Jun', '2027 Jul', '2027 Aug'
+    ];
+
+    let state = {
+      teachers: [],
+      statusByMonth: {},
+      selectedEmails: new Set(),
+      filter: 'all'
+    };
+
+    let enrState = {
+      connectedUrl: '',
+      months: [],
+      data: null,
+      viewMode: 'program'
+    };
+
+    let cmState = { masterUrl: '' };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const sel = document.getElementById('reportMonthSelect');
+      sel.innerHTML = MONTH_OPTIONS.map((m) => `<option value="${m}">${m}</option>`).join('');
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          state.teachers = res.teachers || [];
+          state.statusByMonth = res.statusByMonth || {};
+          const cfg = res.config || {};
+          document.getElementById('reportMonthSelect').value = cfg.reportMonth || '2026 Nov';
+          document.getElementById('deadlineDateInput').value = cfg.deadlineIso || '2026-12-07';
+          document.getElementById('ccInput').value = cfg.ccList || '';
+          document.getElementById('subjectInput').value = cfg.subjectTemplate || 'Dropped students in {Month}';
+          document.getElementById('templateInput').value = cfg.bodyTemplate || '';
+          populatePreviewSelect();
+          selectPending();
+          renderPreview();
+          renderCmTeacherTable(); if (typeof renderTrackerGrid === 'function') renderTrackerGrid();
+        })
+        .withFailureHandler((err) => showToast(err.message || 'Failed to load initial data.', true))
+        .getInitialData();
+
+      google.script.run
+        .withSuccessHandler((cfg) => {
+          if (cfg && cfg.studentBaseUrl) {
+            document.getElementById('studentBaseInput').value = cfg.studentBaseUrl;
+            connectStudentBaseUi(true);
+          }
+        })
+        .getEnrollmentConfig();
+
+      google.script.run
+        .withSuccessHandler((cfg) => {
+          if (cfg && cfg.masterSheetUrl) {
+            document.getElementById('masterDroppedInput').value = cfg.masterSheetUrl;
+            connectMasterDroppedUi(true);
+          }
+        })
+        .getCombineCommentsConfig();
+    });
+
+    function switchTool(toolId) {
+      document.querySelectorAll('.view-panel').forEach((p) => p.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach((n) => n.classList.remove('active'));
+      document.getElementById('view-' + toolId).classList.add('active');
+      document.getElementById('nav-' + toolId).classList.add('active');
+      if (toolId === 'tracker') { if (state.teachers.length > 0) renderTrackerGrid(); else loadTrackerDataUi(); }
+          }
+
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('collapsed');
+    }
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'toast show' + (isError ? ' error' : '');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.className = 'toast'; }, 4500);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /* ==================== TAB 1 LOGIC ==================== */
+    function getCurrentMonth() { return document.getElementById('reportMonthSelect').value || '2026 Nov'; }
+    function getFormattedDeadline() {
+      const iso = document.getElementById('deadlineDateInput').value;
+      if (!iso) return 'Monday, Dec 7';
+      const parts = iso.split('-').map(Number);
+      const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+      const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return `${days[dt.getDay()]}, ${months[dt.getMonth()]} ${dt.getDate()}`;
+    }
+    function getTeacherStatus(email) {
+      const monthMap = state.statusByMonth[getCurrentMonth()] || {};
+      return monthMap[(email || '').toLowerCase()] || '';
+    }
+    function isSent(email) { return getTeacherStatus(email).toLowerCase().startsWith('sent'); }
+    function onMonthChanged() { selectPending(); renderPreview(); }
+
+    function insertToken(fieldId, token) {
+      const el = document.getElementById(fieldId);
+      const start = el.selectionStart || 0;
+      const end = el.selectionEnd || 0;
+      el.value = el.value.substring(0, start) + token + el.value.substring(end);
+      el.focus();
+      el.selectionStart = el.selectionEnd = start + token.length;
+      renderPreview();
+    }
+
+    function populatePreviewSelect() {
+      const sel = document.getElementById('previewSelect');
+      if (state.teachers.length === 0) { sel.innerHTML = '<option value="">No teachers</option>'; return; }
+      sel.innerHTML = state.teachers
+        .map((t, i) => `<option value="${i}">${escapeHtml(t.name)} (${escapeHtml((t.email || 'no-email').split('@')[0])})</option>`)
+        .join('');
+    }
+
+    function renderPreview() {
+      const month = getCurrentMonth();
+      const deadlineText = getFormattedDeadline();
+      const cc = document.getElementById('ccInput').value.trim();
+      const subjectTpl = document.getElementById('subjectInput').value;
+      const bodyTpl = document.getElementById('templateInput').value;
+      const idx = document.getElementById('previewSelect').value;
+      const rec = idx !== '' ? state.teachers[Number(idx)] : state.teachers[0];
+
+      document.getElementById('prevTo').textContent = rec ? (rec.email || '(No Email)') : '-';
+      document.getElementById('prevCc').textContent = cc || '(None)';
+      document.getElementById('prevSubject').textContent = subjectTpl.replace(/{Month}/g, month) || '(No Subject)';
+
+      const safeName = escapeHtml(rec ? rec.name : 'Teacher');
+      const linkUrl = rec ? escapeHtml(rec.link) : '#';
+      const linkHtml = `<a href="${linkUrl}" target="_blank" rel="noopener" style="color:#A60B2B; font-weight:bold;">Open Your Dropped Student List</a>`;
+      const deadlineHtml = `<strong><u>${escapeHtml(deadlineText)}</u></strong>`;
+
+      document.getElementById('prevBody').innerHTML = escapeHtml(bodyTpl)
+        .replace(/{Name}/g, safeName)
+        .replace(/{Month}/g, escapeHtml(month))
+        .replace(/{Deadline}\?/g, `<strong><u>${escapeHtml(deadlineText)}?</u></strong>`)
+        .replace(/{Deadline}/g, deadlineHtml)
+        .replace(/{Link}/g, linkHtml)
+        .replace(/\n/g, '<br>');
+    }
+
+    function setFilter(filter, btnEl) {
+      state.filter = filter;
+      document.querySelectorAll('#view-emails .tab').forEach((t) => t.classList.remove('active'));
+      btnEl.classList.add('active');
+      renderTable();
+    }
+
+    function getFilteredTeachers() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      return state.teachers.filter((t) => {
+        const sent = isSent(t.email);
+        if (state.filter === 'pending' && sent) return false;
+        if (state.filter === 'sent' && !sent) return false;
+        if (q && !`${t.name} ${t.email || ''} ${getTeacherStatus(t.email)}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    function updateKpis() {
+      const month = getCurrentMonth();
+      document.getElementById('kpiMonthLabel').textContent = month;
+      document.getElementById('kpiMonthLabel2').textContent = month;
+      document.getElementById('teacherCountTitle').textContent = state.teachers.length;
+      let sent = 0;
+      state.teachers.forEach((t) => { if (isSent(t.email)) sent++; });
+      document.getElementById('kpiTotal').textContent = state.teachers.length;
+      document.getElementById('kpiPending').textContent = state.teachers.length - sent;
+      document.getElementById('kpiSent').textContent = sent;
+      document.getElementById('kpiSelected').textContent = state.selectedEmails.size;
+      document.getElementById('selectionSummary').textContent = `${state.selectedEmails.size} teacher(s) selected`;
+      document.getElementById('sendBtn').disabled = state.selectedEmails.size === 0;
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('recipientTbody');
+      const rows = getFilteredTeachers();
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#6B7280; padding:24px;">No matching teachers.</td></tr>';
+        document.getElementById('masterCheck').checked = false;
+        updateKpis();
+        return;
+      }
+      tbody.innerHTML = rows.map((t) => {
+        const key = (t.email || '').toLowerCase();
+        const checked = key && state.selectedEmails.has(key) ? 'checked' : '';
+        const sent = isSent(t.email);
+        const safeLink = (t.link || '').replace(/'/g, "\\'");
+        const safeName = (t.name || '').replace(/'/g, "\\'");
+        return `
+          <tr>
+            <td><input type="checkbox" ${checked} ${key ? '' : 'disabled'} onchange="toggleRow('${key}', this.checked)" /></td>
+            <td><div style="font-weight:600;">${escapeHtml(t.name)}</div><div style="font-size:12px; color:#6B7280;">${escapeHtml(t.email || '(No email)')}</div></td>
+            <td><a href="${escapeHtml(t.link)}" target="_blank" rel="noopener" style="color:#A60B2B; font-weight:600;">Open Sheet &#8599;</a></td>
+            <td><span class="badge ${sent ? 'badge-sent' : 'badge-pending'}">${escapeHtml(getTeacherStatus(t.email) || 'Pending')}</span></td>
+            <td style="text-align:center;"><button class="btn-icon-danger" type="button" onclick="confirmRemoveTeacher('${key}', '${safeName}', '${safeLink}')">&times;</button></td>
+          </tr>`;
+      }).join('');
+      const selectable = rows.filter((t) => t.email);
+      document.getElementById('masterCheck').checked = selectable.length > 0 && selectable.every((t) => state.selectedEmails.has(t.email.toLowerCase()));
+      updateKpis();
+    }
+
+    function toggleRow(emailKey, checked) { if (!emailKey) return; checked ? state.selectedEmails.add(emailKey) : state.selectedEmails.delete(emailKey); updateKpis(); }
+    function toggleVisibleCheckboxes(checked) {
+      getFilteredTeachers().forEach((t) => { const k = (t.email || '').toLowerCase(); if (!k) return; checked ? state.selectedEmails.add(k) : state.selectedEmails.delete(k); });
+      renderTable();
+    }
+    function selectPending() {
+      state.selectedEmails.clear();
+      state.teachers.forEach((t) => { if (t.email && !isSent(t.email)) state.selectedEmails.add(t.email.toLowerCase()); });
+      renderTable();
+    }
+    function clearSelection() { state.selectedEmails.clear(); renderTable(); }
+
+    function openAddTeacherModal() {
+      document.getElementById('newTeacherName').value = '';
+      document.getElementById('newTeacherEmail').value = '';
+      document.getElementById('newTeacherLink').value = '';
+      document.getElementById('addTeacherModal').classList.add('open');
+      document.getElementById('newTeacherName').focus();
+    }
+    function closeAddTeacherModal() { document.getElementById('addTeacherModal').classList.remove('open'); }
+
+    function submitNewTeacher() {
+      const name = document.getElementById('newTeacherName').value.trim();
+      const email = document.getElementById('newTeacherEmail').value.trim();
+      const link = document.getElementById('newTeacherLink').value.trim();
+      if (!name || !link) { showToast('Please fill in Teacher Name and Google Sheet Link.', true); return; }
+      const btn = document.getElementById('saveTeacherBtn');
+      btn.disabled = true; btn.textContent = 'Adding...';
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Add Teacher'; closeAddTeacherModal();
+          state.teachers = res.teachers || [];
+          if (email) state.selectedEmails.add(email.toLowerCase());
+          populatePreviewSelect(); renderTable(); renderPreview(); renderCmTeacherTable(); if (typeof renderTrackerGrid === 'function') renderTrackerGrid();
+          showToast(res.message || 'Teacher added.');
+        })
+        .withFailureHandler((err) => { btn.disabled = false; btn.textContent = 'Add Teacher'; showToast(err.message || 'Failed to add.', true); })
+        .addSharedTeacher({ name, email, link });
+    }
+
+    function confirmRemoveTeacher(emailKey, name, linkVal) {
+      if (!confirm(`Remove ${name} from the shared teacher list (Tab 1 & Tab 3)?`)) return;
+      google.script.run
+        .withSuccessHandler((res) => {
+          state.teachers = res.teachers || [];
+          if (emailKey) state.selectedEmails.delete(emailKey);
+          populatePreviewSelect(); renderTable(); renderPreview(); renderCmTeacherTable(); if (typeof renderTrackerGrid === 'function') renderTrackerGrid();
+          showToast(res.message || 'Teacher removed.');
+        })
+        .withFailureHandler((err) => showToast(err.message || 'Failed to remove.', true))
+        .removeSharedTeacher({ email: emailKey || '', link: linkVal || '' });
+    }
+
+    function saveTemplate() {
+      const btn = document.getElementById('saveTemplateBtn');
+      btn.disabled = true; btn.textContent = 'Saving...';
+      google.script.run
+        .withSuccessHandler((res) => { btn.disabled = false; btn.textContent = 'Save Defaults'; showToast(res.message || 'Saved!'); })
+        .withFailureHandler((err) => { btn.disabled = false; btn.textContent = 'Save Defaults'; showToast(err.message || 'Failed.', true); })
+        .saveTemplateConfig({
+          ccList: document.getElementById('ccInput').value,
+          reportMonth: getCurrentMonth(),
+          deadlineIso: document.getElementById('deadlineDateInput').value,
+          subjectTemplate: document.getElementById('subjectInput').value,
+          bodyTemplate: document.getElementById('templateInput').value
+        });
+    }
+
+    function resetCurrentMonth() {
+      const month = getCurrentMonth();
+      if (!confirm(`Reset all "Sent" statuses for ${month} back to Pending?`)) return;
+      google.script.run
+        .withSuccessHandler((res) => { state.statusByMonth = res.statusByMonth || {}; selectPending(); showToast(`Reset statuses for ${month}.`); })
+        .withFailureHandler((err) => showToast(err.message || 'Failed to reset.', true))
+        .resetMonthStatuses(month);
+    }
+
+    function openConfirmModal() {
+      const count = state.selectedEmails.size;
+      const month = getCurrentMonth();
+      const deadlineText = getFormattedDeadline();
+      const subject = document.getElementById('subjectInput').value.replace(/{Month}/g, month).trim();
+      const cc = document.getElementById('ccInput').value.trim();
+      document.getElementById('confirmBody').innerHTML = `
+        <p style="margin-top:0;">Send dropped student emails to <strong>${count} selected teacher(s)</strong>?</p>
+        <div style="background:#F9FAFB; padding:10px 12px; border-radius:8px; border:1px solid #E5E7EB; font-size:12.5px;">
+          <div><strong>Subject:</strong> ${escapeHtml(subject)}</div>
+          <div><strong>Reply Deadline:</strong> ${escapeHtml(deadlineText)}</div>
+          <div><strong>CC:</strong> ${escapeHtml(cc || '(None)')}</div>
+        </div>`;
+      document.getElementById('confirmModal').classList.add('open');
+    }
+    function closeConfirmModal() { document.getElementById('confirmModal').classList.remove('open'); }
+
+    function executeSend() {
+      const btn = document.getElementById('confirmSendBtn');
+      btn.disabled = true; btn.textContent = 'Sending...';
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Send Now'; closeConfirmModal();
+          state.statusByMonth = res.statusByMonth || state.statusByMonth;
+          (res.results || []).forEach((r) => { if (r.ok) state.selectedEmails.delete(r.email.toLowerCase()); });
+          renderTable();
+          showToast(`Done! Sent: ${res.sentCount}, Skipped: ${res.skippedCount}.`);
+        })
+        .withFailureHandler((err) => { btn.disabled = false; btn.textContent = 'Send Now'; closeConfirmModal(); showToast(err.message || 'Error.', true); })
+        .sendSelectedTeacherEmails({
+          reportMonth: getCurrentMonth(),
+          deadlineText: getFormattedDeadline(),
+          ccList: document.getElementById('ccInput').value,
+          subjectTemplate: document.getElementById('subjectInput').value,
+          bodyTemplate: document.getElementById('templateInput').value,
+          selectedEmails: Array.from(state.selectedEmails)
+        });
+    }
+
+    /* ==================== TAB 2 LOGIC (ENROLLMENT ANALYSIS) ==================== */
+    function connectStudentBaseUi(silent = false) {
+      const url = document.getElementById('studentBaseInput').value.trim();
+      if (!url) { if (!silent) showToast('Please paste your KLN Student Base URL or ID.', true); return; }
+
+      const btn = document.getElementById('connectSbBtn');
+      btn.disabled = true; btn.textContent = 'Connecting...';
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Connect & Save';
+          enrState.connectedUrl = res.sheetUrl;
+          enrState.months = res.months || [];
+
+          document.getElementById('studentBaseInput').value = res.sheetUrl;
+          document.getElementById('sbConnectedName').textContent = res.sheetName;
+          document.getElementById('sbMonthCount').textContent = enrState.months.length;
+          document.getElementById('sbConnectedLink').href = res.sheetUrl;
+          document.getElementById('sbConnectedBar').style.display = 'flex';
+
+          const m1Sel = document.getElementById('enrMonth1');
+          const m2Sel = document.getElementById('enrMonth2');
+          const opts = enrState.months.map((m) => `<option value="${m}">${m}</option>`).join('');
+          m1Sel.innerHTML = opts;
+          m2Sel.innerHTML = opts;
+          m1Sel.disabled = false;
+          m2Sel.disabled = false;
+
+          if (enrState.months.length >= 2) {
+            m1Sel.value = enrState.months[enrState.months.length - 2];
+            m2Sel.value = enrState.months[enrState.months.length - 1];
+          }
+
+          document.getElementById('runAnalysisBtn').disabled = false;
+          document.getElementById('exportSheetBtn').disabled = false;
+          if (typeof syncRdMonthsFromEnr === 'function') syncRdMonthsFromEnr();
+          if (typeof syncCfMonthsFromEnr === 'function') syncCfMonthsFromEnr();
+          if (!silent) showToast(`Connected to "${res.sheetName}" (${enrState.months.length} months).`);
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Connect & Save';
+          if (!silent) showToast(err.message || 'Failed to connect to Student Base.', true);
+        })
+        .connectStudentBase(url);
+    }
+
+    function runEnrollmentUi() {
+      const month1 = document.getElementById('enrMonth1').value;
+      const month2 = document.getElementById('enrMonth2').value;
+      const filterType = document.getElementById('enrFilterType').value;
+
+      const btn = document.getElementById('runAnalysisBtn');
+      btn.disabled = true; btn.textContent = 'Analyzing...';
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Run Analysis';
+          enrState.data = res;
+          document.getElementById('enrResultsArea').style.display = 'block';
+          renderEnrollmentDashboard();
+          showToast(`Analysis complete: ${res.month1} vs ${res.month2} (${res.courses.length} courses).`);
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Run Analysis';
+          showToast(err.message || 'Analysis failed.', true);
+        })
+        .runEnrollmentAnalysis({
+          sheetUrlOrId: enrState.connectedUrl,
+          month1: month1,
+          month2: month2,
+          filterType: filterType
+        });
+    }
+
+    function exportEnrollmentUi() {
+      const month1 = document.getElementById('enrMonth1').value;
+      const month2 = document.getElementById('enrMonth2').value;
+      const filterType = document.getElementById('enrFilterType').value;
+
+      const btn = document.getElementById('exportSheetBtn');
+      btn.disabled = true; btn.textContent = 'Saving...';
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Save to Course Analysis Sheet';
+          document.getElementById('enrExportLinkWrap').innerHTML =
+            `Saved to: <a href="${escapeHtml(res.url)}" target="_blank" rel="noopener" style="color:#A60B2B; font-weight:700;">${escapeHtml(res.name)} &#8599;</a>`;
+          showToast('Saved to ' + res.name + ' (' + (res.tabs || []).join(', ') + ')!');
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Save to Course Analysis Sheet';
+          showToast(err.message || 'Save failed.', true);
+        })
+        .saveEnrollmentToAnalysisSheet({
+          sheetUrlOrId: enrState.connectedUrl,
+          month1: month1,
+          month2: month2,
+          filterType: filterType
+        });
+    }
+
+    function setEnrViewMode(mode, btnEl) {
+      enrState.viewMode = mode;
+      document.getElementById('enrViewProgram').classList.remove('active');
+      document.getElementById('enrViewDept').classList.remove('active');
+      btnEl.classList.add('active');
+      renderEnrollmentDashboard();
+    }
+
+    function renderDiffBadge(diff) {
+      if (diff > 0) return `<span class="diff-pos">+${diff}</span>`;
+      if (diff < 0) return `<span class="diff-neg">${diff}</span>`;
+      return `<span class="diff-zero">0</span>`;
+    }
+
+    function renderEnrollmentDashboard() {
+      const d = enrState.data;
+      if (!d) return;
+      const ov = d.overview;
+      const isProg = enrState.viewMode === 'program';
+      const breakdown = isProg ? d.programBreakdown : d.deptBreakdown;
+      const label = isProg ? 'Program' : 'Department';
+
+      document.getElementById('enrKpiM1Label').textContent = `${d.month1} Total Enrollment`;
+      document.getElementById('enrKpiM1Val').textContent = ov.m1TotalStudents;
+      document.getElementById('enrKpiM1Sub').textContent = `${ov.m1ActiveCount} active courses (Avg ${ov.m1AvgActive})`;
+
+      document.getElementById('enrKpiM2Label').textContent = `${d.month2} Total Enrollment`;
+      document.getElementById('enrKpiM2Val').textContent = ov.m2TotalStudents;
+      document.getElementById('enrKpiM2Sub').textContent = `${ov.m2ActiveCount} active courses (Avg ${ov.m2AvgActive})`;
+
+      const netSign = ov.netStudents > 0 ? '+' : '';
+      document.getElementById('enrKpiNetVal').innerHTML = `${escapeHtml(ov.netDropRate)}`;
+      document.getElementById('enrKpiNetSub').innerHTML = `${renderDiffBadge(ov.netStudents)} net students`;
+
+      document.getElementById('enrKpiGrossVal').textContent = ov.grossDropRate;
+      document.getElementById('enrKpiGrossSub').textContent = `${ov.grossDrops} drops, ${ov.grossAdds} adds`;
+
+      document.getElementById('ovAllHead').textContent = `All Courses (${ov.totalCourses})`;
+      const netStr = `${ov.netDropRate} (${netSign}${ov.netStudents} net)`;
+      const grossStr = `${ov.grossDropRate} (${ov.grossDrops} / ${ov.m1TotalStudents})`;
+      document.getElementById('enrOverviewTbody').innerHTML = `
+        <tr><td>Total ${escapeHtml(d.month1)} Enrollment</td><td><strong>${ov.m1TotalStudents}</strong></td><td>${ov.m1TotalStudents} (${ov.m1ActiveCount} active)</td></tr>
+        <tr><td>Total ${escapeHtml(d.month2)} Enrollment</td><td><strong>${ov.m2TotalStudents}</strong></td><td>${ov.m2TotalStudents} (${ov.m2ActiveCount} active)</td></tr>
+        <tr><td>Avg. Enrollment / Course (${escapeHtml(d.month1)})</td><td>${ov.m1AvgAll}</td><td>${ov.m1AvgActive}</td></tr>
+        <tr><td>Avg. Enrollment / Course (${escapeHtml(d.month2)})</td><td>${ov.m2AvgAll}</td><td>${ov.m2AvgActive}</td></tr>
+        <tr><td>Net Enrollment Drop Rate</td><td><strong>${escapeHtml(netStr)}</strong></td><td>${escapeHtml(netStr)}</td></tr>
+        <tr><td>Gross Student Drop Rate</td><td><strong>${escapeHtml(grossStr)}</strong></td><td>${escapeHtml(grossStr)}</td></tr>
+      `;
+
+      document.getElementById('enrBreakdownTitle').textContent = `2. Breakdown by ${label}`;
+      document.getElementById('bdGroupCol').textContent = label;
+      document.getElementById('bdM1Col').textContent = d.month1;
+      document.getElementById('bdM2Col').textContent = d.month2;
+
+      let totDetail = '0 changes';
+      if (ov.grossDrops > 0 && ov.grossAdds > 0) totDetail = `${ov.grossDrops} drops, ${ov.grossAdds} adds`;
+      else if (ov.grossDrops > 0) totDetail = `${ov.grossDrops} drops`;
+      else if (ov.grossAdds > 0) totDetail = `${ov.grossAdds} adds`;
+
+      const bdHtml = breakdown.map((b) => `
+        <tr>
+          <td><strong>${escapeHtml(b.group)}</strong></td>
+          <td>${b.totalCourses}</td>
+          <td>${b.m1Total}</td>
+          <td>${b.m2Total}</td>
+          <td>${escapeHtml(b.m1Avg)}</td>
+          <td>${escapeHtml(b.m2Avg)}</td>
+          <td>${renderDiffBadge(b.netChange)}</td>
+          <td>${escapeHtml(b.netDropRate)}</td>
+          <td>${escapeHtml(b.grossDropRate)} <span style="color:#6B7280; font-size:11.5px;">(${escapeHtml(b.grossDetail)})</span></td>
+        </tr>
+      `).join('');
+
+      document.getElementById('enrBreakdownTbody').innerHTML = bdHtml + `
+        <tr class="total-row">
+          <td>Total</td>
+          <td>${ov.totalCourses}</td>
+          <td>${ov.m1TotalStudents}</td>
+          <td>${ov.m2TotalStudents}</td>
+          <td>${ov.m1AvgAll} / ${ov.m1AvgActive}</td>
+          <td>${ov.m2AvgAll} / ${ov.m2AvgActive}</td>
+          <td>${renderDiffBadge(ov.netStudents)}</td>
+          <td>${escapeHtml(ov.netDropRate)}</td>
+          <td>${escapeHtml(ov.grossDropRate)} (${escapeHtml(totDetail)})</td>
+        </tr>
+      `;
+
+      const groupSel = document.getElementById('enrGroupFilter');
+      const groups = breakdown.map((b) => b.group);
+      groupSel.innerHTML = `<option value="ALL">All ${label}s</option>` +
+        groups.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+
+      document.getElementById('ctGroupCol').textContent = label;
+      document.getElementById('ctM1Col').textContent = `${d.month1} Max`;
+      document.getElementById('ctM2Col').textContent = `${d.month2} Max`;
+
+      renderEnrCourseTable();
+    }
+
+    function renderEnrCourseTable() {
+      const d = enrState.data;
+      if (!d) return;
+      const isProg = enrState.viewMode === 'program';
+      const grpFilter = document.getElementById('enrGroupFilter').value;
+      const diffFilter = document.getElementById('enrDiffFilter').value;
+      const q = document.getElementById('enrSearchInput').value.trim().toLowerCase();
+
+      const rows = (d.courses || []).filter((c) => {
+        const gVal = isProg ? c.program : c.department;
+        if (grpFilter !== 'ALL' && gVal !== grpFilter) return false;
+        if (diffFilter === 'NEG' && c.diff >= 0) return false;
+        if (diffFilter === 'POS' && c.diff <= 0) return false;
+        if (diffFilter === 'ZERO' && c.diff !== 0) return false;
+        if (q) {
+          const hay = `${c.lessonRemark} ${c.billName} ${c.teacher} ${c.level} ${gVal}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('enrCourseCount').textContent = rows.length;
+      const tbody = document.getElementById('enrCourseTbody');
+
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:#6B7280;">No matching courses.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map((c) => `
+        <tr>
+          <td><strong>${escapeHtml(isProg ? c.program : c.department)}</strong></td>
+          <td style="font-family:monospace; font-size:12.5px;">${escapeHtml(c.lessonRemark)}</td>
+          <td>${escapeHtml(c.billName)}</td>
+          <td>${escapeHtml(c.teacher)}</td>
+          <td>${escapeHtml(c.level)}</td>
+          <td>${c.max1}</td>
+          <td>${c.max2}</td>
+          <td>${renderDiffBadge(c.diff)}</td>
+        </tr>
+      `).join('');
+    }
+
+    /* ==================== TAB 3 LOGIC (COMBINE TEACHER COMMENTS) ==================== */
+    function showCmError(msg) {
+      const box = document.getElementById('cmConnectError');
+      if (!msg) { box.style.display = 'none'; box.innerHTML = ''; return; }
+      box.style.display = 'block';
+      box.innerHTML = '<strong>Connection Error:</strong> ' + escapeHtml(msg);
+    }
+
+    function renderCmTeacherTable() {
+      const tbody = document.getElementById('cmTeacherTbody');
+      if (!tbody) return;
+      document.getElementById('cmTeacherCount').textContent = state.teachers.length;
+      const q = (document.getElementById('cmTeacherSearch').value || '').trim().toLowerCase();
+      const rows = state.teachers.filter((t) => !q || `${t.name} ${t.email || ''}`.toLowerCase().includes(q));
+
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:20px; color:#6B7280;">No matching teachers.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map((t) => {
+        const emailKey = (t.email || '').toLowerCase();
+        const safeLink = (t.link || '').replace(/'/g, "\\'");
+        const safeName = (t.name || '').replace(/'/g, "\\'");
+        return `
+          <tr>
+            <td>
+              <div style="font-weight:600;">${escapeHtml(t.name)}</div>
+              <div style="font-size:11.5px; color:#6B7280;">${escapeHtml(t.email || 'No email')}</div>
+            </td>
+            <td><a href="${escapeHtml(t.link)}" target="_blank" rel="noopener" style="color:#A60B2B; font-weight:600;">Open Sheet &#8599;</a></td>
+            <td style="text-align:center;">
+              <button class="btn-icon-danger" type="button" onclick="confirmRemoveTeacher('${emailKey}', '${safeName}', '${safeLink}')">&times;</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function connectMasterDroppedUi(silent = false) {
+      const url = document.getElementById('masterDroppedInput').value.trim();
+      showCmError('');
+      if (!url) { if (!silent) showToast('Please paste the Master Dropped Student Sheet URL.', true); return; }
+
+      const btn = document.getElementById('connectMasterBtn');
+      btn.disabled = true; btn.textContent = 'Connecting...';
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Connect & Load Tabs';
+          cmState.masterUrl = res.sheetUrl;
+
+          document.getElementById('masterDroppedInput').value = res.sheetUrl;
+          document.getElementById('masterConnectedName').textContent = res.sheetName;
+          document.getElementById('masterConnectedLink').href = res.sheetUrl;
+          document.getElementById('masterConnectedBar').style.display = 'flex';
+
+          const tabSel = document.getElementById('cmTabSelect');
+          tabSel.innerHTML = (res.tabs || []).map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+          tabSel.disabled = false;
+
+          const droppedTab = (res.tabs || []).find((t) => t.toLowerCase().includes('dropped'));
+          if (droppedTab) tabSel.value = droppedTab;
+
+          loadMasterTabPeriodsUi(silent);
+          if (!silent) showToast(`Connected to "${res.sheetName}" (${res.tabs.length} tabs).`);
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Connect & Load Tabs';
+          const msg = (err && err.message) ? err.message : 'Failed to connect master sheet.';
+          showCmError(msg);
+          if (!silent) showToast(msg, true);
+        })
+        .connectMasterDroppedSheet(url);
+    }
+
+    function loadMasterTabPeriodsUi(silent = false) {
+      const tabName = document.getElementById('cmTabSelect').value;
+      if (!cmState.masterUrl || !tabName) return;
+
+      const perSel = document.getElementById('cmPeriodSelect');
+      perSel.innerHTML = '<option value="">Loading periods...</option>';
+      perSel.disabled = true;
+      document.getElementById('runCombineBtn').disabled = true;
+      document.getElementById('runInvestigateBtn').disabled = true;
+      document.getElementById('saveDropSummaryBtn').disabled = true;
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          const periods = res.periods || [];
+          if (periods.length === 0) {
+            perSel.innerHTML = '<option value="">No periods found in Column A</option>';
+            return;
+          }
+          perSel.innerHTML = periods.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+          perSel.value = periods[periods.length - 1];
+          perSel.disabled = false;
+          document.getElementById('runCombineBtn').disabled = false;
+          document.getElementById('runInvestigateBtn').disabled = false;
+        })
+        .withFailureHandler((err) => {
+          perSel.innerHTML = '<option value="">Failed to load periods</option>';
+          const msg = (err && err.message) ? err.message : 'Failed to read periods.';
+          showCmError(msg);
+          if (!silent) showToast(msg, true);
+        })
+        .getMasterTabPeriods(cmState.masterUrl, tabName);
+    }
+
+    function runCombineCommentsUi() {
+      const tabName = document.getElementById('cmTabSelect').value;
+      const targetPeriod = document.getElementById('cmPeriodSelect').value;
+      showCmError('');
+      if (!cmState.masterUrl || !tabName || !targetPeriod) {
+        showToast('Please connect the master sheet and select a tab and period.', true);
+        return;
+      }
+
+      const btn = document.getElementById('runCombineBtn');
+      btn.disabled = true; btn.textContent = 'Combining...';
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Combine Teacher Comments';
+          document.getElementById('cmResultsArea').style.display = 'block';
+
+          document.getElementById('cmKpiScanned').textContent = `${res.filesScanned} / ${res.totalTeachers}`;
+          document.getElementById('cmKpiLoaded').textContent = res.commentsLoaded;
+          document.getElementById('cmKpiInserted').textContent = res.newInsertedCount;
+          document.getElementById('cmKpiPreserved').textContent = res.preservedCount;
+          document.getElementById('cmResultBadge').textContent = `${res.tabName} • ${res.period}`;
+
+          const errBox = document.getElementById('cmErrorsBox');
+          if (res.scanErrors && res.scanErrors.length > 0) {
+            errBox.style.display = 'block';
+            errBox.innerHTML = '<strong>Skipped / Access Issues:</strong><br>' +
+              res.scanErrors.map((e) => `&bull; ${escapeHtml(e.teacher)}: ${escapeHtml(e.error)}`).join('<br>');
+          } else {
+            errBox.style.display = 'none';
+          }
+
+          const tbody = document.getElementById('cmInsertedTbody');
+          const list = res.insertedDetails || [];
+          if (list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:24px; color:#6B7280;">No new comments were inserted (all matching rows may already have comments preserved in green).</td></tr>';
+          } else {
+            tbody.innerHTML = list.map((item) => `
+              <tr>
+                <td>${item.row}</td>
+                <td><strong>${escapeHtml(item.teacher)}</strong></td>
+                <td><div>${escapeHtml(item.studentName || item.studentId)}</div><div style="font-size:11.5px; color:#6B7280;">${escapeHtml(item.studentId)}</div></td>
+                <td>${escapeHtml(item.comment)}</td>
+              </tr>
+            `).join('');
+          }
+
+          showToast(`Done! Inserted ${res.newInsertedCount} new comment(s), preserved ${res.preservedCount} in green.`);
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Combine Teacher Comments';
+          const msg = (err && err.message) ? err.message : 'Combine failed.';
+          showCmError(msg);
+          showToast(msg, true);
+        })
+        .runCombineTeacherComments({
+          masterSheetUrl: cmState.masterUrl,
+          tabName: tabName,
+          targetPeriod: targetPeriod
+        });
+    }
+  
+/* ==================== TAB 4 LOGIC (TEACHER REMARKS & REVIEW HISTORY) ==================== */
+    let ttState = {
+      entries: {},
+      history: [],
+      activeSnapshot: null,
+      loaded: false
+    };
+
+    function loadTrackerDataUi() {
+      const tbody = document.getElementById('ttGridTbody');
+      if (tbody && state.teachers.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:24px; color:#6B7280;">Loading teachers from server...</td></tr>';
+      }
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (!res) return;
+          if (Array.isArray(res.teachers) && res.teachers.length > 0) {
+            if (state.teachers.length === 0) state.teachers = res.teachers;
+          }
+          const w = res.working || {};
+          ttState.entries = w.entries || {};
+          ttState.history = res.history || [];
+          ttState.loaded = true;
+          const titleEl = document.getElementById('ttTaskTitle');
+          if (titleEl) titleEl.value = w.title || '';
+          const badgeEl = document.getElementById('ttDraftSavedBadge');
+          if (badgeEl && w.updatedAt) badgeEl.textContent = 'Draft saved: ' + w.updatedAt;
+          renderTrackerGrid();
+          renderTrackerHistory();
+        })
+        .withFailureHandler((err) => {
+          const msg = (err && err.message) ? err.message : 'Failed to load Teacher Remarks.';
+          if (tbody) {
+            tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:24px; color:#B91C1C;">Error: ${escapeHtml(msg)}</td></tr>`;
+          }
+          showToast(msg, true);
+        })
+        .getTeacherTrackerData();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadTrackerDataUi();
+    });
+
+    function getTtKey(t) {
+      return (t.email || t.name || '').toLowerCase().trim();
+    }
+
+    function updateTtKpis() {
+      const total = state.teachers.length;
+      let done = 0, remarked = 0;
+      state.teachers.forEach((t) => {
+        const e = ttState.entries[getTtKey(t)] || {};
+        if (e.done) done++;
+        if (String(e.remark || '').trim() !== '') remarked++;
+      });
+      const elTot = document.getElementById('ttKpiTotal');
+      if (elTot) elTot.textContent = total;
+      const elDone = document.getElementById('ttKpiDone');
+      if (elDone) elDone.textContent = done;
+      const elRem = document.getElementById('ttKpiRemarked');
+      if (elRem) elRem.textContent = remarked;
+      const elHist = document.getElementById('ttKpiHistory');
+      if (elHist) elHist.textContent = ttState.history.length;
+    }
+
+    function renderTrackerGrid() {
+      try {
+        const tbody = document.getElementById('ttGridTbody');
+        if (!tbody) return;
+        const searchEl = document.getElementById('ttSearchInput');
+        const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+        const rows = state.teachers.filter((t) => !q || `${t.name} ${t.email || ''}`.toLowerCase().includes(q));
+
+        if (rows.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:24px; color:#6B7280;">No matching teachers.</td></tr>';
+          updateTtKpis();
+          return;
+        }
+
+        tbody.innerHTML = rows.map((t) => {
+          const key = getTtKey(t);
+          const safeKey = key.replace(/'/g, "\\'");
+          const e = ttState.entries[key] || { done: false, status: 'Pending', remark: '' };
+          const st = e.status || 'Pending';
+          return `
+            <tr style="${e.done ? 'background:#F0FDF4;' : ''}">
+              <td style="text-align:center;">
+                <input type="checkbox" ${e.done ? 'checked' : ''} onchange="onTtFieldChange('${safeKey}', 'done', this.checked)" />
+              </td>
+              <td>
+                <div style="font-weight:600;">${escapeHtml(t.name)}</div>
+                <div style="font-size:11.5px; color:#6B7280;">${escapeHtml(t.email || '')}</div>
+              </td>
+              <td>
+                <select onchange="onTtFieldChange('${safeKey}', 'status', this.value)" style="width:100%; padding:6px 8px; border:1px solid var(--border); border-radius:6px; font-size:12.5px;">
+                  <option value="Pending" ${st === 'Pending' ? 'selected' : ''}>Pending</option>
+                  <option value="In Progress" ${st === 'In Progress' ? 'selected' : ''}>In Progress</option>
+                  <option value="Done" ${st === 'Done' ? 'selected' : ''}>Done</option>
+                  <option value="Follow-Up Needed" ${st === 'Follow-Up Needed' ? 'selected' : ''}>Follow-Up Needed</option>
+                </select>
+              </td>
+              <td>
+                <input type="text" value="${escapeHtml(e.remark || '')}" placeholder="Type remark or action taken..." oninput="onTtFieldChange('${safeKey}', 'remark', this.value)" style="width:100%; padding:6px 9px; border:1px solid var(--border); border-radius:6px; font-size:13px;" />
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        updateTtKpis();
+      } catch (err) {
+        showToast('Tab 4 render error: ' + err.message, true);
+      }
+    }
+
+    function onTtFieldChange(key, field, value) {
+      if (!ttState.entries[key]) ttState.entries[key] = { done: false, status: 'Pending', remark: '' };
+      ttState.entries[key][field] = value;
+      if (field === 'done' && value && ttState.entries[key].status === 'Pending') {
+        ttState.entries[key].status = 'Done';
+        renderTrackerGrid();
+        return;
+      }
+      if (field === 'status' && value === 'Done' && !ttState.entries[key].done) {
+        ttState.entries[key].done = true;
+        renderTrackerGrid();
+        return;
+      }
+      if (field === 'done') renderTrackerGrid();
+      else updateTtKpis();
+    }
+
+    function clearTrackerGridUi() {
+      if (!confirm('Clear all checkboxes, statuses, and remarks in the working grid? (Saved reviews below will not be affected.)')) return;
+      ttState.entries = {};
+      document.getElementById('ttTaskTitle').value = '';
+      renderTrackerGrid();
+    }
+
+    function saveTrackerDraftUi() {
+      const btn = document.getElementById('ttSaveDraftBtn');
+      btn.disabled = true; btn.textContent = 'Saving...';
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Save Draft';
+          document.getElementById('ttDraftSavedBadge').textContent = 'Draft saved: ' + res.updatedAt;
+          showToast(res.message || 'Draft saved.');
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Save Draft';
+          showToast((err && err.message) ? err.message : 'Failed to save draft.', true);
+        })
+        .saveTeacherTrackerDraft({
+          title: document.getElementById('ttTaskTitle').value,
+          entries: ttState.entries
+        });
+    }
+
+    function saveTrackerSnapshotUi() {
+      const title = document.getElementById('ttTaskTitle').value.trim();
+      const resetAfterSave = document.getElementById('ttResetAfterSave').checked;
+
+      const rows = state.teachers.map((t) => {
+        const e = ttState.entries[getTtKey(t)] || {};
+        return {
+          name: t.name,
+          email: t.email || '',
+          done: Boolean(e.done),
+          status: e.status || 'Pending',
+          remark: String(e.remark || '').trim()
+        };
+      });
+
+      const btn = document.getElementById('ttSaveSnapBtn');
+      btn.disabled = true; btn.textContent = 'Saving...';
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Save to Review History';
+          ttState.history = res.history || [];
+          if (resetAfterSave) {
+            ttState.entries = {};
+            document.getElementById('ttTaskTitle').value = '';
+            renderTrackerGrid();
+          }
+          renderTrackerHistory();
+          if (res.snapshot) displayTrackerSnapshot(res.snapshot);
+          showToast(res.message || 'Saved to Review History.');
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Save to Review History';
+          showToast((err && err.message) ? err.message : 'Failed to save review.', true);
+        })
+        .saveTeacherTrackerSnapshot({
+          title: title,
+          rows: rows,
+          resetAfterSave: resetAfterSave
+        });
+    }
+
+    function renderTrackerHistory() {
+      const tbody = document.getElementById('ttHistoryTbody');
+      if (!tbody) return;
+      document.getElementById('ttHistoryCount').textContent = ttState.history.length;
+      updateTtKpis();
+
+      if (ttState.history.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:24px; color:#6B7280;">No saved reviews yet. Click <strong>Save to Review History</strong> above to archive a snapshot.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = ttState.history.map((h) => {
+        const isActive = ttState.activeSnapshot && ttState.activeSnapshot.id === h.id;
+        return `
+          <tr style="cursor:pointer; ${isActive ? 'background:var(--ntk-red-soft);' : ''}" onclick="openTrackerSnapshotUi('${escapeHtml(h.id)}')">
+            <td>
+              <div style="font-weight:600; color:var(--text);">${escapeHtml(h.title)}</div>
+              <div style="font-size:11.5px; color:#6B7280;">${escapeHtml(h.savedAt)} • ${h.remarkedCount || 0} remarks</div>
+            </td>
+            <td><span class="badge badge-sent">${h.doneCount}/${h.totalCount}</span></td>
+            <td style="text-align:center;" onclick="event.stopPropagation();">
+              <button class="btn-icon-danger" type="button" onclick="deleteTrackerSnapshotUi('${escapeHtml(h.id)}', '${escapeHtml(h.title).replace(/'/g, "\\'")}')">&times;</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openTrackerSnapshotUi(snapId) {
+      document.getElementById('ttViewerTbody').innerHTML = '<tr><td colspan="4" style="text-align:center; padding:24px; color:#6B7280;">Loading saved review...</td></tr>';
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (res && res.snapshot) displayTrackerSnapshot(res.snapshot);
+        })
+        .withFailureHandler((err) => showToast((err && err.message) ? err.message : 'Failed to load review.', true))
+        .getTeacherTrackerSnapshot(snapId);
+    }
+
+    function displayTrackerSnapshot(snap) {
+      ttState.activeSnapshot = snap;
+      renderTrackerHistory();
+      document.getElementById('ttViewerTitle').textContent = snap.title;
+      document.getElementById('ttViewerMeta').textContent = `Saved: ${snap.savedAt} • Done: ${snap.doneCount}/${snap.totalCount} • Remarks: ${snap.remarkedCount || 0}`;
+      document.getElementById('ttLoadToEditorBtn').style.display = 'inline-flex';
+      document.getElementById('ttDownloadSnapCsvBtn').style.display = 'inline-flex';
+
+      const rows = snap.rows || [];
+      document.getElementById('ttViewerTbody').innerHTML = rows.map((r) => `
+        <tr>
+          <td style="text-align:center;">${r.done ? '<span style="color:#047857; font-weight:800;">&#10003;</span>' : '<span style="color:#9CA3AF;">&mdash;</span>'}</td>
+          <td><strong>${escapeHtml(r.name)}</strong></td>
+          <td><span class="badge ${r.done || r.status === 'Done' ? 'badge-sent' : 'badge-pending'}">${escapeHtml(r.status || 'Pending')}</span></td>
+          <td style="font-size:12.5px;">${r.remark ? escapeHtml(r.remark) : '<span style="color:#9CA3AF; font-style:italic;">No remark</span>'}</td>
+        </tr>
+      `).join('');
+    }
+
+    function loadSnapshotToEditorUi() {
+      const snap = ttState.activeSnapshot;
+      if (!snap) return;
+      if (!confirm(`Load "${snap.title}" back into the working grid above?`)) return;
+      document.getElementById('ttTaskTitle').value = snap.title;
+      ttState.entries = {};
+      (snap.rows || []).forEach((r) => {
+        const key = (r.email || r.name || '').toLowerCase().trim();
+        ttState.entries[key] = { done: Boolean(r.done), status: r.status || 'Pending', remark: r.remark || '' };
+      });
+      renderTrackerGrid();
+      showToast('Loaded saved review into working grid.');
+    }
+
+    function deleteTrackerSnapshotUi(snapId, title) {
+      if (!confirm(`Delete saved review "${title}"?`)) return;
+      google.script.run
+        .withSuccessHandler((res) => {
+          ttState.history = res.history || [];
+          if (ttState.activeSnapshot && ttState.activeSnapshot.id === snapId) {
+            ttState.activeSnapshot = null;
+            document.getElementById('ttViewerTitle').textContent = 'Select a Saved Review to Inspect';
+            document.getElementById('ttViewerMeta').textContent = '';
+            document.getElementById('ttLoadToEditorBtn').style.display = 'none';
+            document.getElementById('ttDownloadSnapCsvBtn').style.display = 'none';
+            document.getElementById('ttViewerTbody').innerHTML = '<tr><td colspan="4" style="text-align:center; padding:24px; color:#6B7280;">Click any saved review on the left to view its remarks.</td></tr>';
+          }
+          renderTrackerHistory();
+          showToast(res.message || 'Deleted.');
+        })
+        .withFailureHandler((err) => showToast((err && err.message) ? err.message : 'Failed to delete.', true))
+        .deleteTeacherTrackerSnapshot(snapId);
+    }
+
+    function csvEscapeCell(val) {
+      const s = String(val === null || val === undefined ? '' : val);
+      if (/[",\r\n]/.test(s)) {
+        return '"' + s.replace(/"/g, '""') + '"';
+      }
+      return s;
+    }
+
+    function downloadTrackerCsvUi(fromSnapshot) {
+      let title = '';
+      let rows = [];
+
+      if (fromSnapshot) {
+        const snap = ttState.activeSnapshot;
+        if (!snap) { showToast('Select a saved review first.', true); return; }
+        title = snap.title || 'Saved_Teacher_Review';
+        rows = (snap.rows || []).map((r) => ({
+          done: r.done ? 'Yes' : 'No',
+          name: r.name || '',
+          email: r.email || '',
+          status: r.status || 'Pending',
+          remark: r.remark || ''
+        }));
+      } else {
+        title = (document.getElementById('ttTaskTitle').value || '').trim() || 'Teacher_Remarks';
+        rows = state.teachers.map((t) => {
+          const e = ttState.entries[getTtKey(t)] || {};
+          return {
+            done: e.done ? 'Yes' : 'No',
+            name: t.name || '',
+            email: t.email || '',
+            status: e.status || 'Pending',
+            remark: String(e.remark || '').trim()
+          };
+        });
+      }
+
+      if (rows.length === 0) {
+        showToast('No teacher rows to download.', true);
+        return;
+      }
+
+      const headers = ['Done', 'Teacher', 'Email', 'Status', 'Remark / Action Taken'];
+      const lines = [headers.map(csvEscapeCell).join(',')];
+      rows.forEach((r) => {
+        lines.push([r.done, r.name, r.email, r.status, r.remark].map(csvEscapeCell).join(','));
+      });
+
+      const csvContent = '\uFEFF' + lines.join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+
+      const safeTitle = title.replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]+/g, '_').replace(/^_+|_+$/g, '') || 'Teacher_Remarks';
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${safeTitle}_${dateStr}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      showToast('CSV downloaded: ' + a.download);
+    }
+
+    /* ==================== TAB 5 LOGIC (REPORT DISPATCHER) ==================== */
+    let rdState = {
+      config: null,
+      groups: [],
+      selectedKeys: new Set(),
+      sentMap: {}
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (!res || !res.config) return;
+          rdState.config = res.config;
+          document.getElementById('rdCcInput').value = res.config.ccList || '';
+          onRdScenarioChanged();
+          syncRdMonthsFromEnr();
+        })
+        .getReportDispatcherConfig();
+    });
+
+    function syncRdMonthsFromEnr() {
+      const sel = document.getElementById('rdMonthSelect');
+      if (!sel || !enrState || !enrState.months || enrState.months.length === 0) return;
+      sel.innerHTML = enrState.months.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+      if (enrState.months.includes('2026-12')) sel.value = '2026-12';
+      else sel.value = enrState.months[enrState.months.length - 1];
+      sel.disabled = false;
+      document.getElementById('rdScanBtn').disabled = false;
+    }
+
+    function applyRdWinterPreset(roundNum) {
+      const sel = document.getElementById('rdMonthSelect');
+      if (sel && Array.from(sel.options).some((o) => o.value === '2026-12')) {
+        sel.value = '2026-12';
+      }
+      if (roundNum === 1) {
+        document.getElementById('rdStartDate').value = '2026-12-14';
+        document.getElementById('rdEndDate').value = '2026-12-21';
+      } else {
+        document.getElementById('rdStartDate').value = '2026-12-22';
+        document.getElementById('rdEndDate').value = '2026-12-30';
+      }
+      showToast(`Preset applied: Winter Round ${roundNum}.`);
+    }
+
+    function clearRdDates() {
+      document.getElementById('rdStartDate').value = '';
+      document.getElementById('rdEndDate').value = '';
+    }
+
+    function onRdScenarioChanged() {
+      if (!rdState.config || !rdState.config.templates) return;
+      const sc = document.getElementById('rdScenarioSelect').value;
+      const tpl = rdState.config.templates[sc] || rdState.config.templates.all;
+      const labels = { co_plw: 'CO-PLW', multi_teacher: 'Multi-Teacher', both: 'CO-PLW + Multi-Teacher', all: 'All Lessons' };
+      document.getElementById('rdTplBadge').textContent = labels[sc] || sc;
+      document.getElementById('rdSubjectInput').value = tpl.subject || '';
+      document.getElementById('rdBodyInput').value = tpl.body || '';
+    }
+
+    function syncCurrentRdTemplate() {
+      if (!rdState.config || !rdState.config.templates) return;
+      const sc = document.getElementById('rdScenarioSelect').value;
+      if (!rdState.config.templates[sc]) rdState.config.templates[sc] = {};
+      rdState.config.templates[sc].subject = document.getElementById('rdSubjectInput').value;
+      rdState.config.templates[sc].body = document.getElementById('rdBodyInput').value;
+    }
+
+    function saveRdConfigUi() {
+      syncCurrentRdTemplate();
+      const btn = document.getElementById('rdSaveCfgBtn');
+      btn.disabled = true; btn.textContent = 'Saving...';
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Save Templates & CC';
+          showToast(res.message || 'Saved!');
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Save Templates & CC';
+          showToast((err && err.message) ? err.message : 'Save failed.', true);
+        })
+        .saveReportDispatcherConfig({
+          ccList: document.getElementById('rdCcInput').value,
+          templates: rdState.config.templates
+        });
+    }
+
+    function showRdError(msg) {
+      const box = document.getElementById('rdErrorBanner');
+      if (!msg) { box.style.display = 'none'; box.innerHTML = ''; return; }
+      box.style.display = 'block';
+      box.innerHTML = '<strong>Error:</strong> ' + escapeHtml(msg);
+    }
+
+    function buildRdSubjectForGroup(g) {
+      const prefix = document.getElementById('rdSubjectInput').value.trim();
+      const groupingType = document.getElementById('rdGroupingSelect').value;
+      if (groupingType === 'student') {
+        return `${prefix} | ${g.studentId} - ${g.studentName}`;
+      }
+      if (groupingType === 'bill_name') {
+        return `${prefix} | Course Name: ${g.billName} (${(g.students || []).join(', ')})`;
+      }
+      return `${prefix} | ${g.studentId} - ${g.studentName} [Course Name: ${g.billName}]`;
+    }
+
+    function scanRdGroupsUi() {
+      showRdError('');
+      const monthTab = document.getElementById('rdMonthSelect').value;
+      if (!monthTab) { showToast('Connect KLN Student Base in Tab 2 first.', true); return; }
+
+      const btn = document.getElementById('rdScanBtn');
+      btn.disabled = true; btn.textContent = 'Scanning...';
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Scan & Build Groups';
+          rdState.groups = res.groups || [];
+          rdState.selectedKeys.clear();
+          rdState.groups.forEach((g) => {
+            if (g.emails && g.emails.length > 0) rdState.selectedKeys.add(g.key);
+          });
+
+          const unBox = document.getElementById('rdUnmatchedBox');
+          if (res.unmatchedTeachers && res.unmatchedTeachers.length > 0) {
+            unBox.style.display = 'block';
+            unBox.innerHTML = '<strong>Unmatched Teachers (no email in Tab 1 list):</strong> ' + escapeHtml(res.unmatchedTeachers.join(', '));
+          } else {
+            unBox.style.display = 'none';
+          }
+
+          renderRdGroupsTable();
+          showToast(`Found ${rdState.groups.length} matching group(s) from ${res.totalRowsMatched} lesson rows.`);
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Scan & Build Groups';
+          const msg = (err && err.message) ? err.message : 'Scan failed.';
+          showRdError(msg);
+          showToast(msg, true);
+        })
+        .scanReportDispatcherGroups({
+          sheetUrlOrId: enrState.connectedUrl,
+          monthTab: monthTab,
+          startDate: document.getElementById('rdStartDate').value,
+          endDate: document.getElementById('rdEndDate').value,
+          scenario: document.getElementById('rdScenarioSelect').value,
+          groupingType: document.getElementById('rdGroupingSelect').value,
+          billSearch: document.getElementById('rdBillSearch').value
+        });
+    }
+
+    function renderRdGroupsTable() {
+      const tbody = document.getElementById('rdGroupsTbody');
+      document.getElementById('rdGroupCount').textContent = rdState.groups.length;
+
+      if (rdState.groups.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:#6B7280;">No groups matched your date range and arrangement type.</td></tr>';
+        document.getElementById('rdMasterCheck').checked = false;
+        updateRdSelectionBar();
+        return;
+      }
+
+      tbody.innerHTML = rdState.groups.map((g, idx) => {
+        const checked = rdState.selectedKeys.has(g.key) ? 'checked' : '';
+        const sentStatus = rdState.sentMap[g.key] || '';
+        const typeBadge = g.detectedType === 'both'
+          ? '<span class="badge" style="background:#FEF2F2; color:#B91C1C;">Both</span>'
+          : g.detectedType === 'co_plw'
+            ? '<span class="badge badge-pending">CO-PLW</span>'
+            : g.detectedType === 'multi_teacher'
+              ? '<span class="badge" style="background:#EFF6FF; color:#1D4ED8;">Multi-T</span>'
+              : '<span class="badge badge-sent">Std</span>';
+
+        return `
+          <tr>
+            <td><input type="checkbox" ${checked} ${g.emails.length === 0 ? 'disabled' : ''} onchange="toggleRdRow(${idx}, this.checked)" /></td>
+            <td>
+              <div style="font-weight:600;">${escapeHtml(g.billName || g.studentName)}</div>
+              <div style="font-size:11.5px; color:#6B7280;">${escapeHtml((g.students || []).join(', '))} • ${g.rowCount} lesson(s)</div>
+              ${sentStatus ? `<div style="font-size:11px; color:#047857; font-weight:600; margin-top:2px;">${escapeHtml(sentStatus)}</div>` : ''}
+            </td>
+            <td>
+              <div style="font-size:12.5px; font-weight:600;">${escapeHtml((g.teachers || []).join(', '))}</div>
+              <div style="font-size:11.5px; color:${g.emails.length ? '#6B7280' : '#B91C1C'};">${g.emails.length ? escapeHtml(g.emails.join(', ')) : 'No matched email'}</div>
+            </td>
+            <td>${typeBadge}</td>
+            <td><button class="btn btn-sm" type="button" onclick="openRdPreview(${idx})">View</button></td>
+          </tr>
+        `;
+      }).join('');
+
+      const selectable = rdState.groups.filter((g) => g.emails.length > 0);
+      document.getElementById('rdMasterCheck').checked = selectable.length > 0 && selectable.every((g) => rdState.selectedKeys.has(g.key));
+      updateRdSelectionBar();
+    }
+
+    function toggleRdRow(idx, checked) {
+      const g = rdState.groups[idx];
+      if (!g) return;
+      checked ? rdState.selectedKeys.add(g.key) : rdState.selectedKeys.delete(g.key);
+      updateRdSelectionBar();
+    }
+
+    function rdSelectAll(checked) {
+      rdState.selectedKeys.clear();
+      if (checked) {
+        rdState.groups.forEach((g) => { if (g.emails.length > 0) rdState.selectedKeys.add(g.key); });
+      }
+      renderRdGroupsTable();
+    }
+
+    function updateRdSelectionBar() {
+      const n = rdState.selectedKeys.size;
+      document.getElementById('rdSelectionSummary').textContent = `${n} group(s) selected`;
+      document.getElementById('rdSendBtn').disabled = n === 0;
+    }
+
+    function buildRdBodyForGroup(g) {
+      let body = document.getElementById('rdBodyInput').value;
+      if (g && Array.isArray(g.subNotes) && g.subNotes.length > 0) {
+        body += '\n\nOriginal Course Teacher Note (for sub teacher reference):\n' +
+          g.subNotes.map((n) => '• ' + n).join('\n');
+      }
+      return body;
+    }
+    function openRdPreview(idx) {
+      const g = rdState.groups[idx];
+      if (!g) return;
+      document.getElementById('rdPrevTo').textContent = (g.emails || []).join(', ') || '(No matched email)';
+      document.getElementById('rdPrevCc').textContent = document.getElementById('rdCcInput').value.trim() || '(None)';
+      document.getElementById('rdPrevSubject').textContent = buildRdSubjectForGroup(g);
+      document.getElementById('rdPrevBody').innerHTML = escapeHtml(buildRdBodyForGroup(g)).replace(/\n/g, '<br>');
+
+      let tbl = '<table style="width:100%; border-collapse:collapse; font-size:12px;"><thead><tr>';
+      (g.headers || []).forEach((h) => { tbl += `<th style="background:#A60B2B; color:#fff; padding:6px;">${escapeHtml(h)}</th>`; });
+      tbl += '</tr></thead><tbody>';
+      (g.rows || []).forEach((r) => {
+        tbl += '<tr>' + r.map((c) => `<td style="border:1px solid #E5E7EB; padding:6px;">${escapeHtml(c)}</td>`).join('') + '</tr>';
+      });
+      tbl += '</tbody></table>';
+      document.getElementById('rdPrevTable').innerHTML = tbl;
+      document.getElementById('rdPreviewModal').classList.add('open');
+    }
+
+    function closeRdPreviewModal() {
+      document.getElementById('rdPreviewModal').classList.remove('open');
+    }
+
+    function sendRdSelectedUi() {
+      const selected = rdState.groups.filter((g) => rdState.selectedKeys.has(g.key));
+      if (selected.length === 0) return;
+      if (!confirm(`Send ${selected.length} arrangement email(s) to the selected teachers?`)) return;
+
+      const bodyText = document.getElementById('rdBodyInput').value;
+      const items = selected.map((g) => ({
+        key: g.key,
+        emails: g.emails,
+        students: g.students,
+        headers: g.headers,
+        rows: g.rows,
+        subject: buildRdSubjectForGroup(g),
+        body: buildRdBodyForGroup(g)
+      }));
+
+      const btn = document.getElementById('rdSendBtn');
+      btn.disabled = true; btn.textContent = 'Sending...';
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Send Selected Reports';
+          (res.results || []).forEach((r) => {
+            rdState.sentMap[r.key] = r.status;
+            if (r.ok) rdState.selectedKeys.delete(r.key);
+          });
+          renderRdGroupsTable();
+          showToast(`Done! Sent: ${res.sentCount}, Skipped: ${res.skippedCount}.`);
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Send Selected Reports';
+          showToast((err && err.message) ? err.message : 'Failed to send reports.', true);
+        })
+        .sendReportDispatcherEmails({
+          ccList: document.getElementById('rdCcInput').value,
+          items: items
+        });
+    }
+
+    /* ==================== TAB 6 LOGIC (COURSE FEEDBACK REQUESTS) ==================== */
+    const CF_SEASON_ROUNDS = {
+      Winter: ['Round 1', 'Round 2'],
+      Easter: ['Round 1', 'Round 2'],
+      Summer: ['Round 1', 'Round 2', 'Round 3'],
+      October: ['Single Round'],
+      CNY: ['Single Round'],
+      Custom: ['Round 1', 'Round 2', 'Round 3', 'Round 4', 'Single Round']
+    };
+
+    let cfState = {
+      sentLog: {},
+      groups: [],
+      selectedKeys: new Set()
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      onCfSeasonChanged();
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (!res) return;
+          const cfg = res.config || {};
+          cfState.sentLog = res.sentLog || {};
+          document.getElementById('cfCcInput').value = cfg.ccList || '';
+          document.getElementById('cfLinkInput').value = cfg.feedbackLink || '';
+          document.getElementById('cfDeadlineInput').value = cfg.deadlineIso || '2026-12-23';
+          document.getElementById('cfSubjectInput').value = cfg.subjectTemplate || '';
+          document.getElementById('cfBodyInput').value = cfg.bodyTemplate || '';
+          syncCfMonthsFromEnr();
+        })
+        .getCourseFeedbackConfig();
+    });
+
+    function syncCfMonthsFromEnr() {
+      const sel = document.getElementById('cfMonthSelect');
+      if (!sel || !enrState || !enrState.months || enrState.months.length === 0) return;
+      sel.innerHTML = enrState.months.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+      if (enrState.months.includes('2026-12')) sel.value = '2026-12';
+      else sel.value = enrState.months[enrState.months.length - 1];
+      sel.disabled = false;
+      document.getElementById('cfScanBtn').disabled = false;
+    }
+
+    function onCfSeasonChanged() {
+      const season = document.getElementById('cfSeasonSelect').value;
+      const rounds = CF_SEASON_ROUNDS[season] || ['Round 1'];
+      const rSel = document.getElementById('cfRoundSelect');
+      rSel.innerHTML = rounds.map((r) => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('');
+      renderCfGroupsTable();
+    }
+
+    function applyCfWinterPreset(roundNum) {
+      document.getElementById('cfSeasonSelect').value = 'Winter';
+      onCfSeasonChanged();
+      document.getElementById('cfRoundSelect').value = roundNum === 1 ? 'Round 1' : 'Round 2';
+      const sel = document.getElementById('cfMonthSelect');
+      if (sel && Array.from(sel.options).some((o) => o.value === '2026-12')) sel.value = '2026-12';
+      if (roundNum === 1) {
+        document.getElementById('cfStartDate').value = '2026-12-14';
+        document.getElementById('cfEndDate').value = '2026-12-21';
+      } else {
+        document.getElementById('cfStartDate').value = '2026-12-22';
+        document.getElementById('cfEndDate').value = '2026-12-30';
+      }
+      showToast(`Preset applied: Winter Round ${roundNum}.`);
+    }
+
+    function clearCfDates() {
+      document.getElementById('cfStartDate').value = '';
+      document.getElementById('cfEndDate').value = '';
+    }
+
+    function getCfSeasonRoundKey() {
+      return `${document.getElementById('cfSeasonSelect').value} - ${document.getElementById('cfRoundSelect').value}`;
+    }
+
+    function getCfFormattedDeadline() {
+      const iso = document.getElementById('cfDeadlineInput').value;
+      if (!iso) return 'soon';
+      const parts = iso.split('-').map(Number);
+      const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+      const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return `${days[dt.getDay()]}, ${months[dt.getMonth()]} ${dt.getDate()}`;
+    }
+
+    function getCfSentStatus(groupKey) {
+      const map = cfState.sentLog[getCfSeasonRoundKey()] || {};
+      return map[groupKey] || '';
+    }
+
+    function buildCfSubject(g) {
+      const season = document.getElementById('cfSeasonSelect').value;
+      const round = document.getElementById('cfRoundSelect').value;
+      return document.getElementById('cfSubjectInput').value
+        .replace(/\{Season\}/g, season)
+        .replace(/\{Round\}/g, round)
+        .replace(/\{Course\}/g, g.courseName || '')
+        .replace(/\{Teacher\}/g, g.teacherDisplay || '');
+    }
+
+    function buildCfBody(g) {
+      const season = document.getElementById('cfSeasonSelect').value;
+      const round = document.getElementById('cfRoundSelect').value;
+      return document.getElementById('cfBodyInput').value
+        .replace(/\{Teacher\}/g, g.teacherDisplay || 'Teacher')
+        .replace(/\{Season\}/g, season)
+        .replace(/\{Round\}/g, round)
+        .replace(/\{Course\}/g, g.courseName || '')
+        .replace(/\{Deadline\}/g, getCfFormattedDeadline());
+    }
+
+    function saveCfConfigUi() {
+      const btn = document.getElementById('cfSaveCfgBtn');
+      btn.disabled = true; btn.textContent = 'Saving...';
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Save Template Defaults';
+          showToast(res.message || 'Saved!');
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Save Template Defaults';
+          showToast((err && err.message) ? err.message : 'Save failed.', true);
+        })
+        .saveCourseFeedbackConfig({
+          ccList: document.getElementById('cfCcInput').value,
+          feedbackLink: document.getElementById('cfLinkInput').value,
+          deadlineIso: document.getElementById('cfDeadlineInput').value,
+          subjectTemplate: document.getElementById('cfSubjectInput').value,
+          bodyTemplate: document.getElementById('cfBodyInput').value
+        });
+    }
+
+    function resetCfSentUi() {
+      const key = getCfSeasonRoundKey();
+      if (!confirm(`Reset all "Sent" statuses for "${key}" back to Pending?`)) return;
+      google.script.run
+        .withSuccessHandler((res) => {
+          cfState.sentLog = res.sentLog || {};
+          cfSelectPending();
+          showToast(res.message || 'Reset done.');
+        })
+        .withFailureHandler((err) => showToast((err && err.message) ? err.message : 'Reset failed.', true))
+        .resetCourseFeedbackSent(key);
+    }
+
+    function showCfError(msg) {
+      const box = document.getElementById('cfErrorBanner');
+      if (!msg) { box.style.display = 'none'; box.innerHTML = ''; return; }
+      box.style.display = 'block';
+      box.innerHTML = '<strong>Error:</strong> ' + escapeHtml(msg);
+    }
+
+    function scanCfGroupsUi() {
+      showCfError('');
+      const monthTab = document.getElementById('cfMonthSelect').value;
+      if (!monthTab) { showToast('Connect KLN Student Base in Tab 2 first.', true); return; }
+
+      const btn = document.getElementById('cfScanBtn');
+      btn.disabled = true; btn.textContent = 'Scanning...';
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Scan Courses';
+          cfState.groups = res.groups || [];
+          cfSelectPending();
+
+          const unBox = document.getElementById('cfUnmatchedBox');
+          if (res.unmatchedTeachers && res.unmatchedTeachers.length > 0) {
+            unBox.style.display = 'block';
+            unBox.innerHTML = '<strong>Unmatched Teachers (no email in Tab 1 list):</strong> ' + escapeHtml(res.unmatchedTeachers.join(', '));
+          } else {
+            unBox.style.display = 'none';
+          }
+          showToast(`Found ${cfState.groups.length} feedback batch(es) from ${res.totalRowsMatched} lesson rows.`);
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Scan Courses';
+          const msg = (err && err.message) ? err.message : 'Scan failed.';
+          showCfError(msg);
+          showToast(msg, true);
+        })
+        .scanCourseFeedbackGroups({
+          sheetUrlOrId: enrState.connectedUrl,
+          monthTab: monthTab,
+          startDate: document.getElementById('cfStartDate').value,
+          endDate: document.getElementById('cfEndDate').value,
+          lessonTypeFilter: document.getElementById('cfTypeFilter').value,
+          groupingType: document.getElementById('cfGroupingSelect').value,
+          courseSearch: document.getElementById('cfCourseSearch').value
+        });
+    }
+
+    function renderCfGroupsTable() {
+      const tbody = document.getElementById('cfGroupsTbody');
+      if (!tbody) return;
+      document.getElementById('cfGroupCount').textContent = cfState.groups.length;
+
+      if (cfState.groups.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:#6B7280;">No courses matched yet. Click <strong>Scan Courses</strong> above.</td></tr>';
+        document.getElementById('cfMasterCheck').checked = false;
+        updateCfSelectionBar();
+        return;
+      }
+
+      tbody.innerHTML = cfState.groups.map((g, idx) => {
+        const checked = cfState.selectedKeys.has(g.key) ? 'checked' : '';
+        const statusText = getCfSentStatus(g.key);
+        const isSent = statusText.toLowerCase().startsWith('sent');
+
+        return `
+          <tr>
+            <td><input type="checkbox" ${checked} ${g.emails.length === 0 ? 'disabled' : ''} onchange="toggleCfRow(${idx}, this.checked)" /></td>
+            <td>
+              <div style="font-weight:600;">${escapeHtml(g.courseName)}</div>
+              <div style="font-size:11.5px; color:#6B7280;">${escapeHtml((g.students || []).join(', '))} • ${g.rowCount} session(s)</div>
+            </td>
+            <td>
+              <div style="font-size:12.5px; font-weight:600;">${escapeHtml(g.teacherDisplay)}</div>
+              <div style="font-size:11.5px; color:${g.emails.length ? '#6B7280' : '#B91C1C'};">${g.emails.length ? escapeHtml(g.emails.join(', ')) : 'No matched email'}</div>
+            </td>
+            <td><span class="badge ${isSent ? 'badge-sent' : 'badge-pending'}">${escapeHtml(statusText || 'Pending')}</span></td>
+            <td><button class="btn btn-sm" type="button" onclick="openCfPreview(${idx})">View</button></td>
+          </tr>
+        `;
+      }).join('');
+
+      const selectable = cfState.groups.filter((g) => g.emails.length > 0);
+      document.getElementById('cfMasterCheck').checked = selectable.length > 0 && selectable.every((g) => cfState.selectedKeys.has(g.key));
+      updateCfSelectionBar();
+    }
+
+    function toggleCfRow(idx, checked) {
+      const g = cfState.groups[idx];
+      if (!g) return;
+      checked ? cfState.selectedKeys.add(g.key) : cfState.selectedKeys.delete(g.key);
+      updateCfSelectionBar();
+    }
+
+    function cfSelectAll(checked) {
+      cfState.selectedKeys.clear();
+      if (checked) {
+        cfState.groups.forEach((g) => { if (g.emails.length > 0) cfState.selectedKeys.add(g.key); });
+      }
+      renderCfGroupsTable();
+    }
+
+    function cfSelectPending() {
+      cfState.selectedKeys.clear();
+      cfState.groups.forEach((g) => {
+        if (g.emails.length > 0 && !getCfSentStatus(g.key).toLowerCase().startsWith('sent')) {
+          cfState.selectedKeys.add(g.key);
+        }
+      });
+      renderCfGroupsTable();
+    }
+
+    function updateCfSelectionBar() {
+      const n = cfState.selectedKeys.size;
+      document.getElementById('cfSelectionSummary').textContent = `${n} batch(es) selected`;
+      document.getElementById('cfSendBtn').disabled = n === 0;
+    }
+
+    function openCfPreview(idx) {
+      const g = cfState.groups[idx];
+      if (!g) return;
+      const linkVal = document.getElementById('cfLinkInput').value.trim();
+      const linkHtml = linkVal ? `<a href="${escapeHtml(linkVal)}" target="_blank" rel="noopener" style="color:#A60B2B; font-weight:bold;">Open Course Feedback Form / Sheet</a>` : '';
+
+      document.getElementById('cfPrevTo').textContent = (g.emails || []).join(', ') || '(No matched email)';
+      document.getElementById('cfPrevCc').textContent = document.getElementById('cfCcInput').value.trim() || '(None)';
+      document.getElementById('cfPrevSubject').textContent = buildCfSubject(g);
+      document.getElementById('cfPrevBody').innerHTML = escapeHtml(buildCfBody(g))
+        .replace(/\{Link\}/g, linkHtml)
+        .replace(/\n/g, '<br>');
+
+      let tbl = '<table style="width:100%; border-collapse:collapse; font-size:12px;"><thead><tr>';
+      (g.headers || []).forEach((h) => { tbl += `<th style="background:#A60B2B; color:#fff; padding:6px;">${escapeHtml(h)}</th>`; });
+      tbl += '</tr></thead><tbody>';
+      (g.rows || []).forEach((r) => {
+        tbl += '<tr>' + r.map((c) => `<td style="border:1px solid #E5E7EB; padding:6px;">${escapeHtml(c)}</td>`).join('') + '</tr>';
+      });
+      tbl += '</tbody></table>';
+      document.getElementById('cfPrevTable').innerHTML = tbl;
+      document.getElementById('cfPreviewModal').classList.add('open');
+    }
+
+    function closeCfPreviewModal() {
+      document.getElementById('cfPreviewModal').classList.remove('open');
+    }
+
+    function sendCfSelectedUi() {
+      const selected = cfState.groups.filter((g) => cfState.selectedKeys.has(g.key));
+      if (selected.length === 0) return;
+      const srKey = getCfSeasonRoundKey();
+      if (!confirm(`Send ${selected.length} feedback request email(s) for "${srKey}"?`)) return;
+
+      const items = selected.map((g) => ({
+        key: g.key,
+        emails: g.emails,
+        headers: g.headers,
+        rows: g.rows,
+        subject: buildCfSubject(g),
+        body: buildCfBody(g)
+      }));
+
+      const btn = document.getElementById('cfSendBtn');
+      btn.disabled = true; btn.textContent = 'Sending...';
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Send Feedback Requests';
+          cfState.sentLog = res.sentLog || cfState.sentLog;
+          (res.results || []).forEach((r) => {
+            if (r.ok) cfState.selectedKeys.delete(r.key);
+          });
+          renderCfGroupsTable();
+          showToast(`Done! Sent: ${res.sentCount}, Skipped: ${res.skippedCount}.`);
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Send Feedback Requests';
+          showToast((err && err.message) ? err.message : 'Failed to send feedback requests.', true);
+        })
+        .sendCourseFeedbackEmails({
+          seasonRoundKey: srKey,
+          ccList: document.getElementById('cfCcInput').value,
+          feedbackLink: document.getElementById('cfLinkInput').value,
+          items: items
+        });
+    }
+
+    /* ==================== TAB 7 LOGIC (QUICK LINKS & VAULT) ==================== */
+    let vaultState = {
+      items: [],
+      catFilter: 'All',
+      revealedIds: new Set()
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      google.script.run
+        .withSuccessHandler((res) => {
+          vaultState.items = (res && res.items) ? res.items : [];
+          renderVaultTable();
+        })
+        .withFailureHandler((err) => showToast((err && err.message) ? err.message : 'Failed to load vault.', true))
+        .getVaultItems();
+    });
+
+    function setVaultCat(cat, btnEl) {
+      vaultState.catFilter = cat;
+      document.querySelectorAll('#vaultCatTabs .tab').forEach((t) => t.classList.remove('active'));
+      btnEl.classList.add('active');
+      renderVaultTable();
+    }
+
+    function copyVaultText(text, label) {
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(`Copied ${label}!`));
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(`Copied ${label}!`);
+      }
+    }
+
+    function toggleVaultReveal(id) {
+      if (vaultState.revealedIds.has(id)) vaultState.revealedIds.delete(id);
+      else vaultState.revealedIds.add(id);
+      renderVaultTable();
+    }
+
+    function renderVaultTable() {
+      const tbody = document.getElementById('vaultTbody');
+      if (!tbody) return;
+      const q = (document.getElementById('vaultSearchInput').value || '').trim().toLowerCase();
+
+      const rows = vaultState.items.filter((item) => {
+        if (vaultState.catFilter !== 'All' && item.category !== vaultState.catFilter) return false;
+        if (q) {
+          const hay = `${item.category} ${item.title} ${item.url} ${item.username} ${item.notes}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:28px; color:#6B7280;">No entries yet. Click <strong>Bulk Import</strong> or <strong>+ Add Entry</strong> above.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map((item) => {
+        const isRev = vaultState.revealedIds.has(item.id);
+        const safeUser = (item.username || '').replace(/'/g, "\\'");
+        const safePass = (item.password || '').replace(/'/g, "\\'");
+        const safeId = item.id.replace(/'/g, "\\'");
+        const safeTitle = (item.title || '').replace(/'/g, "\\'");
+
+        const urlHtml = item.url
+          ? `<div style="margin-top:2px;"><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener" style="color:#A60B2B; font-size:12px; word-break:break-all;">${escapeHtml(item.url)} &#8599;</a></div>`
+          : '';
+
+        const userHtml = item.username
+          ? `<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;"><span style="font-family:monospace; font-size:12.5px;">${escapeHtml(item.username)}</span><button class="btn btn-sm" style="padding:2px 6px; font-size:11px;" type="button" onclick="copyVaultText('${safeUser}', 'username')">Copy</button></div>`
+          : '<span style="color:#9CA3AF;">&mdash;</span>';
+
+        const passHtml = item.password
+          ? `<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;"><span style="font-family:monospace; font-size:12.5px;">${isRev ? escapeHtml(item.password) : '••••••••'}</span><button class="btn btn-sm" style="padding:2px 6px; font-size:11px;" type="button" onclick="toggleVaultReveal('${safeId}')">${isRev ? 'Hide' : 'Show'}</button><button class="btn btn-sm" style="padding:2px 6px; font-size:11px;" type="button" onclick="copyVaultText('${safePass}', 'password')">Copy</button></div>`
+          : '<span style="color:#9CA3AF;">&mdash;</span>';
+
+        return `
+          <tr>
+            <td><span class="badge badge-pending">${escapeHtml(item.category || 'Other')}</span></td>
+            <td><div style="font-weight:600;">${escapeHtml(item.title)}</div>${urlHtml}</td>
+            <td>${userHtml}</td>
+            <td>${passHtml}</td>
+            <td style="font-size:12px; color:#4B5563; white-space:pre-line; max-width:220px;">${escapeHtml(item.notes || '')}</td>
+            <td style="text-align:center; white-space:nowrap;">
+              <button class="btn btn-sm" type="button" onclick="openVaultItemModal('${safeId}')">Edit</button>
+              <button class="btn-icon-danger" type="button" onclick="deleteVaultItemUi('${safeId}', '${safeTitle}')">&times;</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openVaultItemModal(id) {
+      const item = id ? vaultState.items.find((x) => x.id === id) : null;
+      document.getElementById('vaultModalTitle').textContent = item ? 'Edit Vault Entry' : 'Add Vault Entry';
+      document.getElementById('vItemId').value = item ? item.id : '';
+      document.getElementById('vItemCat').value = item ? (item.category || 'Other') : 'Other';
+      document.getElementById('vItemTitle').value = item ? (item.title || '') : '';
+      document.getElementById('vItemUrl').value = item ? (item.url || '') : '';
+      document.getElementById('vItemUser').value = item ? (item.username || '') : '';
+      document.getElementById('vItemPass').value = item ? (item.password || '') : '';
+      document.getElementById('vItemNotes').value = item ? (item.notes || '') : '';
+      document.getElementById('vaultItemModal').classList.add('open');
+      document.getElementById('vItemTitle').focus();
+    }
+
+    function closeVaultItemModal() {
+      document.getElementById('vaultItemModal').classList.remove('open');
+    }
+
+    function submitVaultItemUi() {
+      const title = document.getElementById('vItemTitle').value.trim();
+      if (!title) { showToast('Please enter a Title.', true); return; }
+
+      const btn = document.getElementById('vSaveBtn');
+      btn.disabled = true; btn.textContent = 'Saving...';
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Save Entry';
+          closeVaultItemModal();
+          vaultState.items = res.items || [];
+          renderVaultTable();
+          showToast(res.message || 'Saved!');
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Save Entry';
+          showToast((err && err.message) ? err.message : 'Save failed.', true);
+        })
+        .saveVaultItem({
+          id: document.getElementById('vItemId').value,
+          category: document.getElementById('vItemCat').value,
+          title: title,
+          url: document.getElementById('vItemUrl').value,
+          username: document.getElementById('vItemUser').value,
+          password: document.getElementById('vItemPass').value,
+          notes: document.getElementById('vItemNotes').value
+        });
+    }
+
+    function deleteVaultItemUi(id, title) {
+      if (!confirm(`Delete "${title}" from your Vault?`)) return;
+      google.script.run
+        .withSuccessHandler((res) => {
+          vaultState.items = res.items || [];
+          renderVaultTable();
+          showToast(res.message || 'Deleted.');
+        })
+        .withFailureHandler((err) => showToast((err && err.message) ? err.message : 'Delete failed.', true))
+        .deleteVaultItem(id);
+    }
+
+    function openVaultBulkModal() {
+      document.getElementById('vBulkText').value = '';
+      document.getElementById('vaultBulkModal').classList.add('open');
+      document.getElementById('vBulkText').focus();
+    }
+
+    function closeVaultBulkModal() {
+      document.getElementById('vaultBulkModal').classList.remove('open');
+    }
+
+    function submitVaultBulkUi() {
+      const raw = document.getElementById('vBulkText').value.trim();
+      if (!raw) { showToast('Please paste some text first.', true); return; }
+      const defaultCat = document.getElementById('vBulkCat').value;
+
+      const blocks = raw.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
+      const parsedItems = blocks.map((block) => {
+        const lines = block.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        let url = '', username = '', password = '', title = '';
+        const notes = [];
+
+        lines.forEach((line) => {
+          const urlMatch = line.match(/https?:\/\/[^\s]+|www\.[^\s]+/i);
+          if (urlMatch && !url) {
+            url = urlMatch[0].startsWith('http') ? urlMatch[0] : ('https://' + urlMatch[0]);
+            const rem = line.replace(urlMatch[0], '').trim();
+            if (rem) notes.push(rem);
+            return;
+          }
+          if (/^(email address|account|acc|the login name|uid)\s*[:：]/i.test(line)) {
+            const val = line.replace(/^[^:：]+[:：]\s*/i, '').trim();
+            if (!username) username = val; else notes.push(line);
+            return;
+          }
+          if (/^(email password|password|passcode|pw|pwd)\s*[:：]/i.test(line)) {
+            const val = line.replace(/^[^:：]+[:：]\s*/i, '').trim();
+            if (!password) password = val; else notes.push(line);
+            return;
+          }
+          if (line.includes('\t')) {
+            const parts = line.split('\t').map((p) => p.trim()).filter(Boolean);
+            if (parts.length >= 2 && !username && !password) {
+              username = parts[0];
+              password = parts[1];
+              return;
+            }
+          }
+          if (/@/.test(line) && !line.includes(' ') && !username) {
+            username = line;
+            return;
+          }
+          if (!title) title = line;
+          else if (!password && lines.length <= 3 && !line.includes(' ')) password = line;
+          else notes.push(line);
+        });
+
+        if (!title) {
+          title = username || (url ? url.replace(/^https?:\/\//i, '').split('/')[0] : 'Saved Entry');
+        }
+
+        let cat = defaultCat;
+        if (defaultCat === 'Other') {
+          const hay = (title + ' ' + url + ' ' + username).toLowerCase();
+          if (/wifi|wireless|ntk_internal|ntk__kln/.test(hay)) cat = 'Wi-Fi & Network';
+          else if (/intranet|forms\.gle|docs\.google\.com\/forms|zoom\.us|192\.168/.test(hay)) cat = 'Intranet & Forms';
+          else if (/@ntk\.edu\.hk|@ntkhk/.test(hay) && !url) cat = 'Email Accounts';
+          else if (/pearson|college board/.test(hay)) cat = 'Platforms & Portals';
+        }
+
+        return { category: cat, title: title, url: url, username: username, password: password, notes: notes.join('\n') };
+      });
+
+      const btn = document.getElementById('vBulkBtn');
+      btn.disabled = true; btn.textContent = 'Importing...';
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Parse & Import';
+          closeVaultBulkModal();
+          vaultState.items = res.items || [];
+          renderVaultTable();
+          showToast(res.message || 'Imported!');
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Parse & Import';
+          showToast((err && err.message) ? err.message : 'Import failed.', true);
+        })
+        .bulkAddVaultItems(parsedItems);
+    }
+</script>
+</body>
+</html>
