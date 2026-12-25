@@ -49,7 +49,8 @@ const HUB_DEFAULT_TABS = [
   { id: 'dispatcher', num: '05', label: 'Report Dispatcher', icon: '&#128640;' },
   { id: 'feedback', num: '06', label: 'Course Feedback', icon: '&#128203;' },
   { id: 'vault', num: '07', label: 'Quick Links & Vault', icon: '&#128273;' },
-  { id: 'materials', num: '08', label: 'Material Studio', icon: '&#128196;' }
+  { id: 'materials', num: '08', label: 'Material Studio', icon: '&#128196;' },
+  { id: 'explorer', num: '09', label: 'Data Explorer & Analytics', icon: '&#128269;' }
 ];
 
 /* ==================== SHARED UTILITIES ==================== */

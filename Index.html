@@ -8,6 +8,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/mhchem.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="if(window._msRerenderMath)window._msRerenderMath()"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <style>
     :root {
       --ntk-red: #A60B2B;
@@ -831,6 +832,47 @@
       transform: scale(1.02);
     }
 
+    /* Tab 09: Data Explorer & Analytics */
+    .exp-month-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      max-height: 78px;
+      overflow-y: auto;
+      padding: 6px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #F9FAFB;
+    }
+    .exp-mchip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #374151;
+      cursor: pointer;
+      user-select: none;
+    }
+    .exp-mchip.active {
+      background: var(--ntk-red);
+      border-color: var(--ntk-red);
+      color: #fff;
+    }
+    .exp-mchip.cmp-active {
+      background: #1D4ED8;
+      border-color: #1D4ED8;
+      color: #fff;
+    }
+    .exp-sortable { cursor: pointer; user-select: none; }
+    .exp-sortable:hover { color: var(--ntk-red); }
+    .exp-row-click { cursor: pointer; }
+    .exp-row-click:hover td { background: #FDF2F4 !important; }
+
     @page { size: A4 portrait; margin: 12mm 12mm 16mm 12mm; }
     @media print {
       html, body.ms-printing { display: block !important; height: auto !important; overflow: visible !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
@@ -850,7 +892,7 @@
       <div class="brand-text">
         <div class="brand-title">Daily Work Hub</div>
         <div class="brand-sub">NTK Academic Group</div>
-        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.35</div>
+        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.36</div>
       </div>
     </div>
     <nav class="nav" id="sidebarNav">
@@ -894,6 +936,11 @@
         <span>&#128196;</span>
         <span class="nav-label">Material Studio</span>
         <span class="tab-num-badge">08</span>
+      </button>
+      <button class="nav-item" id="nav-explorer" type="button" onclick="switchTool('explorer')">
+        <span>&#128269;</span>
+        <span class="nav-label">Data Explorer &amp; Analytics</span>
+        <span class="tab-num-badge">09</span>
       </button>
     </nav>
     <div class="sidebar-footer">
@@ -2153,6 +2200,271 @@
       </div>
     </div>
 
+    <!-- ==================== TAB 09: DATA EXPLORER & ANALYTICS ==================== -->
+    <div class="view-panel" id="view-explorer">
+      <header class="topbar" style="gap:10px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+          <div class="page-title">
+            <h1>Data Explorer &amp; Analytics <span style="font-size:12px; color:#6B7280; font-weight:600;">(Tab 09)</span></h1>
+            <p>On-demand keyword search, cross-year cohort lead finder &amp; dynamic sales breakdowns on KLN Student Base.</p>
+          </div>
+          <div class="ms-subtab-switch">
+            <button type="button" class="ms-subtab-btn active" id="expSubTabCohort" onclick="expSwitchView('cohort')">1. Keyword &amp; Cohort Finder</button>
+            <button type="button" class="ms-subtab-btn" id="expSubTabSummary" onclick="expSwitchView('summary')">2. Dynamic Sales Summary</button>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span id="expLoadedMeta" style="font-size:12px; color:#6B7280; font-weight:600;">Not loaded yet</span>
+          <button class="btn btn-sm" type="button" onclick="expRefreshMonths()">Refresh Months</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <!-- Shared On-Demand Month Selector -->
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Source Period (On-Demand <code>YYYY-MM</code> Loader)</h2>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <button class="btn btn-soft btn-sm" type="button" onclick="expApplyPreset('last_winter')">Last Winter (2025-12)</button>
+              <button class="btn btn-soft btn-sm" type="button" onclick="expApplyPreset('latest')">Latest Month</button>
+              <button class="btn btn-soft btn-sm" type="button" onclick="expApplyPreset('last3')">Last 3 Months</button>
+              <button class="btn btn-sm" type="button" onclick="expClearSourceMonths()">Clear</button>
+              <button class="btn btn-primary btn-sm" id="expLoadBtn" type="button" onclick="expLoadSelectedMonths()">Load Selected Months</button>
+            </div>
+          </div>
+          <div class="card-body" style="padding:12px 16px;">
+            <div class="exp-month-chips" id="expSourceMonthChips">
+              <span style="font-size:12px; color:#6B7280;">Loading available months from KLN Student Base...</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 1: KEYWORD & COHORT FINDER -->
+        <div id="exp-view-cohort">
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Search, Filters &amp; "Not Yet Enrolled" Cohort Comparison</h2>
+              <button class="btn btn-sm" type="button" onclick="expClearCohortFilters()">Reset Filters</button>
+            </div>
+            <div class="card-body">
+              <div class="controls-row" style="margin-bottom:10px;">
+                <div class="field" style="flex:2; min-width:240px;">
+                  <label for="expKeywordInput">Keywords (comma-separated, e.g. <code>Winter, Drilling</code> or <code>KGV</code>)</label>
+                  <input id="expKeywordInput" type="text" placeholder="Search Bill Name, Subject, Level, School, Teacher, Remarks, Student..." oninput="expRenderCohort()" />
+                </div>
+                <div class="field" style="max-width:110px;">
+                  <label for="expKeywordMode">Match Mode</label>
+                  <select id="expKeywordMode" onchange="expRenderCohort()">
+                    <option value="AND">AND (All)</option>
+                    <option value="OR">OR (Any)</option>
+                  </select>
+                </div>
+                <div class="field" style="max-width:140px;">
+                  <label for="expFSystem">System</label>
+                  <select id="expFSystem" onchange="expRenderCohort()"><option value="">All Systems</option></select>
+                </div>
+                <div class="field" style="max-width:130px;">
+                  <label for="expFType">Type</label>
+                  <select id="expFType" onchange="expRenderCohort()"><option value="">All Types</option></select>
+                </div>
+                <div class="field" style="max-width:120px;">
+                  <label for="expFBoarding">Boarding</label>
+                  <select id="expFBoarding" onchange="expRenderCohort()">
+                    <option value="">All</option>
+                    <option value="Yes">Yes</option>
+                    <option value="No">No</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="controls-row" style="margin-bottom:12px;">
+                <div class="field" style="min-width:160px;">
+                  <label for="expFSchool">School</label>
+                  <select id="expFSchool" onchange="expRenderCohort()"><option value="">All Schools</option></select>
+                </div>
+                <div class="field" style="max-width:140px;">
+                  <label for="expFGrade">Grade</label>
+                  <select id="expFGrade" onchange="expRenderCohort()"><option value="">All Grades</option></select>
+                </div>
+                <div class="field" style="min-width:150px;">
+                  <label for="expFTeacher">Teacher</label>
+                  <select id="expFTeacher" onchange="expRenderCohort()"><option value="">All Teachers</option></select>
+                </div>
+                <div class="field" style="min-width:140px;">
+                  <label for="expFHandled">Handled By</label>
+                  <select id="expFHandled" onchange="expRenderCohort()"><option value="">All ES</option></select>
+                </div>
+              </div>
+
+              <!-- Optional Comparison Month(s) -->
+              <div style="background:#F9FAFB; border:1px solid var(--border); border-radius:8px; padding:10px 12px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:6px;">
+                  <div style="font-size:12.5px; font-weight:700; color:#1E3A8A;">Optional: "Not Yet Enrolled In" Comparison Month(s)</div>
+                  <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                    <select id="expCohortStatusMode" onchange="expRenderCohort()" style="padding:5px 8px; border:1px solid var(--border); border-radius:7px; font-size:12px; background:#fff; font-weight:600;">
+                      <option value="ALL">Show All Matching</option>
+                      <option value="POTENTIAL">Not Yet Enrolled in Comparison Month(s)</option>
+                      <option value="RETURNED">Already Returned</option>
+                    </select>
+                    <button class="btn btn-soft btn-sm" id="expLoadCmpBtn" type="button" onclick="expLoadComparisonMonths()">Load Comparison</button>
+                    <button class="btn btn-sm" type="button" onclick="expClearCmpMonths()">Clear</button>
+                  </div>
+                </div>
+                <div class="exp-month-chips" id="expCmpMonthChips" style="max-height:58px;"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Matched Students (<span id="expCohortCount">0</span>) &nbsp;<span id="expCohortSpendMeta" style="font-size:12px; color:#6B7280; font-weight:600;"></span></h2>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn btn-sm" type="button" onclick="expExportCohortCsv()">Export CSV</button>
+                <button class="btn btn-soft btn-sm" id="expCohortSheetBtn" type="button" onclick="expExportCohortSheet()">Export to Google Sheet</button>
+                <button class="btn btn-primary btn-sm" id="expCohortPdfBtn" type="button" onclick="expExportCohortPdf()">Export PDF</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap" style="max-height:520px;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th class="exp-sortable" onclick="expSortCohort('sid')">Student ID</th>
+                      <th class="exp-sortable" onclick="expSortCohort('sn')">Student Name</th>
+                      <th class="exp-sortable" onclick="expSortCohort('sch')">School</th>
+                      <th class="exp-sortable" onclick="expSortCohort('grd')">Grade</th>
+                      <th>Boarding</th>
+                      <th>Matched Courses / Bills</th>
+                      <th class="exp-sortable" onclick="expSortCohort('paid')" style="text-align:right;">Paid ($)</th>
+                      <th class="exp-sortable" onclick="expSortCohort('os')" style="text-align:right;">OS ($)</th>
+                      <th class="exp-sortable" onclick="expSortCohort('total')" style="text-align:right;">Total ($)</th>
+                      <th>Handled By</th>
+                      <th>Sibling</th>
+                      <th class="exp-sortable" onclick="expSortCohort('status')">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="expCohortTbody">
+                    <tr><td colspan="12" style="text-align:center; padding:26px; color:#6B7280;">Select one or more <code>YYYY-MM</code> months above and click <strong>Load Selected Months</strong>.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- VIEW 2: DYNAMIC DATA SUMMARY & SALES BREAKDOWN -->
+        <div id="exp-view-summary" style="display:none;">
+          <section class="card">
+            <div class="card-body" style="padding:12px 16px;">
+              <div class="controls-row">
+                <div class="field" style="min-width:185px;">
+                  <label for="expGroupBy">Group By Dimension</label>
+                  <select id="expGroupBy" onchange="expRenderSummary()">
+                    <option value="sch">School</option>
+                    <option value="sys">System</option>
+                    <option value="sub">Subject</option>
+                    <option value="tp">Course Type (CO / PL-W / CO-PLW / PG)</option>
+                    <option value="tc">Teacher</option>
+                    <option value="grd">Student Grade</option>
+                    <option value="brd">Boarding vs. Day</option>
+                    <option value="rw">Reward Name</option>
+                    <option value="hb">Handled By</option>
+                  </select>
+                </div>
+                <div class="field" style="max-width:130px;">
+                  <label for="expSumSystem">System</label>
+                  <select id="expSumSystem" onchange="expRenderSummary()"><option value="">All</option></select>
+                </div>
+                <div class="field" style="max-width:125px;">
+                  <label for="expSumType">Type</label>
+                  <select id="expSumType" onchange="expRenderSummary()"><option value="">All</option></select>
+                </div>
+                <div class="field" style="max-width:115px;">
+                  <label for="expSumBoarding">Boarding</label>
+                  <select id="expSumBoarding" onchange="expRenderSummary()">
+                    <option value="">All</option>
+                    <option value="Yes">Yes</option>
+                    <option value="No">No</option>
+                  </select>
+                </div>
+                <div class="field" style="max-width:135px;">
+                  <label for="expSumPayStatus">Payment Status</label>
+                  <select id="expSumPayStatus" onchange="expRenderSummary()">
+                    <option value="">All</option>
+                    <option value="PAID">Paid Only</option>
+                    <option value="OS">Has Outstanding</option>
+                  </select>
+                </div>
+                <div class="field" style="min-width:150px;">
+                  <label for="expSumKeyword">Keyword Filter</label>
+                  <input id="expSumKeyword" type="text" placeholder="e.g. Winter, Chem..." oninput="expRenderSummary()" />
+                </div>
+                <div class="field" style="max-width:140px;">
+                  <label for="expChartType">Chart Style</label>
+                  <select id="expChartType" onchange="expRenderSummary()">
+                    <option value="bar">Horizontal Bar (Top 15)</option>
+                    <option value="doughnut">Donut (% Share)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div class="kpi-grid" style="grid-template-columns: repeat(7, minmax(0, 1fr));">
+            <div class="kpi"><div class="kpi-label">Unique Students</div><div class="kpi-val" id="expKpiStu">0</div></div>
+            <div class="kpi"><div class="kpi-label">Courses / Bills</div><div class="kpi-val" id="expKpiCourses">0</div></div>
+            <div class="kpi"><div class="kpi-label">Total Paid ($)</div><div class="kpi-val" id="expKpiPaid" style="color:#047857;">$0</div></div>
+            <div class="kpi"><div class="kpi-label">Total OS ($)</div><div class="kpi-val" id="expKpiOs" style="color:#B45309;">$0</div></div>
+            <div class="kpi"><div class="kpi-label">Total Sales ($)</div><div class="kpi-val" id="expKpiTotal">$0</div></div>
+            <div class="kpi"><div class="kpi-label">Paid %</div><div class="kpi-val" id="expKpiPaidPct">0%</div></div>
+            <div class="kpi"><div class="kpi-label">Avg / Student</div><div class="kpi-val" id="expKpiAvg">$0</div></div>
+          </div>
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Sales Breakdown Chart (<span id="expChartLabel">School</span>)</h2>
+            </div>
+            <div class="card-body">
+              <div style="position:relative; height:320px; width:100%;">
+                <canvas id="expSummaryChart"></canvas>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Ranked Breakdown (<span id="expSumGroupCount">0</span> groups — click any row to drill down)</h2>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn btn-sm" type="button" onclick="expExportSummaryCsv()">Export CSV</button>
+                <button class="btn btn-primary btn-sm" id="expSumPdfBtn" type="button" onclick="expExportSummaryPdf()">Export PDF</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap" style="max-height:480px;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th class="exp-sortable" onclick="expSortSummary('group')">Group Name</th>
+                      <th class="exp-sortable" onclick="expSortSummary('students')" style="text-align:right;">Unique Students</th>
+                      <th class="exp-sortable" onclick="expSortSummary('courses')" style="text-align:right;">Courses</th>
+                      <th class="exp-sortable" onclick="expSortSummary('paid')" style="text-align:right;">Paid ($)</th>
+                      <th class="exp-sortable" onclick="expSortSummary('os')" style="text-align:right;">OS ($)</th>
+                      <th class="exp-sortable" onclick="expSortSummary('total')" style="text-align:right;">Total Sales ($)</th>
+                      <th class="exp-sortable" onclick="expSortSummary('pct')" style="text-align:right;">% of Total</th>
+                      <th class="exp-sortable" onclick="expSortSummary('avg')" style="text-align:right;">Avg / Student ($)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="expSummaryTbody">
+                    <tr><td colspan="8" style="text-align:center; padding:24px; color:#6B7280;">Load month(s) above to view dynamic sales breakdown.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
     <!-- ==================== TAB 00: SETTINGS & DIRECTORY ==================== -->
     <div class="view-panel" id="view-settings">
       <header class="topbar">
@@ -2657,6 +2969,7 @@
       window.scrollTo(0, 0);
       if (toolId === 'tracker') { if (state.teachers.length > 0) renderTrackerGrid(); else loadTrackerDataUi(); }
       if (toolId === 'materials') { msInitUi(); window.scrollTo(0, 0); }
+      if (toolId === 'explorer') { expInitUi(); }
     }
 
     function toggleSidebar() {
@@ -7397,6 +7710,594 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         if (hubState.ccTargetId === 'ccInput' && typeof renderPreview === 'function') renderPreview();
       }
       closeCcPickerModal();
+    }
+
+    /* ==================== TAB 09 LOGIC (DATA EXPLORER & ANALYTICS) ==================== */
+    const expState = {
+      initialized: false,
+      view: 'cohort',
+      availableMonths: [],
+      selectedSourceMonths: new Set(),
+      selectedCmpMonths: new Set(),
+      cacheByMonth: {}, // { '2025-12': [ ...bill records... ] }
+      cohortSort: { col: 'total', dir: 'desc' },
+      summarySort: { col: 'total', dir: 'desc' },
+      lastCohortRows: [],
+      lastSummaryRows: [],
+      chartInstance: null
+    };
+
+    function expInitUi() {
+      if (expState.initialized) return;
+      expState.initialized = true;
+      expRefreshMonths();
+    }
+
+    function expSwitchView(v) {
+      expState.view = v === 'summary' ? 'summary' : 'cohort';
+      const isSum = expState.view === 'summary';
+      document.getElementById('expSubTabCohort').classList.toggle('active', !isSum);
+      document.getElementById('expSubTabSummary').classList.toggle('active', isSum);
+      document.getElementById('exp-view-cohort').style.display = isSum ? 'none' : 'block';
+      document.getElementById('exp-view-summary').style.display = isSum ? 'block' : 'none';
+      if (isSum) expRenderSummary();
+      else expRenderCohort();
+    }
+
+    function expRefreshMonths() {
+      const srcWrap = document.getElementById('expSourceMonthChips');
+      if (srcWrap) srcWrap.innerHTML = '<span style="font-size:12px; color:#6B7280;">Loading YYYY-MM tabs from KLN Student Base...</span>';
+      google.script.run
+        .withSuccessHandler((res) => {
+          expState.availableMonths = (res && res.months) ? res.months : [];
+          if (expState.selectedSourceMonths.size === 0 && expState.availableMonths.length > 0) {
+            expState.selectedSourceMonths.add(expState.availableMonths[0]);
+          }
+          expRenderMonthChips();
+        })
+        .withFailureHandler((err) => {
+          showToast((err && err.message) || 'Failed to list KLN Student Base months.', true);
+        })
+        .getExplorerMonths();
+    }
+
+    function expRenderMonthChips() {
+      const srcWrap = document.getElementById('expSourceMonthChips');
+      const cmpWrap = document.getElementById('expCmpMonthChips');
+      if (srcWrap) {
+        srcWrap.innerHTML = expState.availableMonths.map((m) => {
+          const on = expState.selectedSourceMonths.has(m);
+          const cachedDot = expState.cacheByMonth[m] ? ' ●' : '';
+          return `<span class="exp-mchip ${on ? 'active' : ''}" onclick="expToggleSourceMonth('${m}')">${escapeHtml(m)}${cachedDot}</span>`;
+        }).join('') || '<span style="font-size:12px; color:#6B7280;">No YYYY-MM tabs found.</span>';
+      }
+      if (cmpWrap) {
+        cmpWrap.innerHTML = expState.availableMonths.map((m) => {
+          const on = expState.selectedCmpMonths.has(m);
+          const cachedDot = expState.cacheByMonth[m] ? ' ●' : '';
+          return `<span class="exp-mchip ${on ? 'cmp-active' : ''}" onclick="expToggleCmpMonth('${m}')">${escapeHtml(m)}${cachedDot}</span>`;
+        }).join('');
+      }
+    }
+
+    function expToggleSourceMonth(m) {
+      if (expState.selectedSourceMonths.has(m)) expState.selectedSourceMonths.delete(m);
+      else expState.selectedSourceMonths.add(m);
+      expRenderMonthChips();
+    }
+
+    function expToggleCmpMonth(m) {
+      if (expState.selectedCmpMonths.has(m)) expState.selectedCmpMonths.delete(m);
+      else expState.selectedCmpMonths.add(m);
+      expRenderMonthChips();
+    }
+
+    function expClearSourceMonths() {
+      expState.selectedSourceMonths.clear();
+      expRenderMonthChips();
+    }
+
+    function expClearCmpMonths() {
+      expState.selectedCmpMonths.clear();
+      expRenderMonthChips();
+      expRenderCohort();
+    }
+
+    function expApplyPreset(preset) {
+      expState.selectedSourceMonths.clear();
+      const ms = expState.availableMonths;
+      if (preset === 'last_winter' && ms.includes('2025-12')) {
+        expState.selectedSourceMonths.add('2025-12');
+      } else if (preset === 'last3') {
+        ms.slice(0, 3).forEach((m) => expState.selectedSourceMonths.add(m));
+      } else if (ms.length > 0) {
+        expState.selectedSourceMonths.add(ms[0]);
+      }
+      expRenderMonthChips();
+      expLoadSelectedMonths();
+    }
+
+    function expFetchMonthsIfNeeded(monthsArr, btnId, btnLabel, onDone) {
+      const missing = monthsArr.filter((m) => !expState.cacheByMonth[m]);
+      if (missing.length === 0) {
+        onDone();
+        return;
+      }
+      const btn = btnId ? document.getElementById(btnId) : null;
+      if (btn) { btn.disabled = true; btn.textContent = 'Loading...'; }
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (btn) { btn.disabled = false; btn.textContent = btnLabel; }
+          const byM = {};
+          missing.forEach((m) => { byM[m] = []; });
+          (res && res.records ? res.records : []).forEach((rec) => {
+            if (!byM[rec.m]) byM[rec.m] = [];
+            byM[rec.m].push(rec);
+          });
+          Object.keys(byM).forEach((m) => { expState.cacheByMonth[m] = byM[m]; });
+          expRenderMonthChips();
+          onDone();
+          showToast(`Loaded ${missing.join(', ')} (${res.recordCount || 0} deduplicated student-bill records).`);
+        })
+        .withFailureHandler((err) => {
+          if (btn) { btn.disabled = false; btn.textContent = btnLabel; }
+          showToast((err && err.message) || 'Failed to load months.', true);
+        })
+        .loadExplorerMonthData(missing);
+    }
+
+    function expLoadSelectedMonths() {
+      const months = Array.from(expState.selectedSourceMonths);
+      if (months.length === 0) { showToast('Select at least one YYYY-MM month first.', true); return; }
+      expFetchMonthsIfNeeded(months, 'expLoadBtn', 'Load Selected Months', () => {
+        expPopulateFilterDropdowns();
+        const totalRecs = expGetSourceRecords().length;
+        const meta = document.getElementById('expLoadedMeta');
+        if (meta) meta.textContent = `Loaded: ${months.sort().join(', ')} (${totalRecs} bills)`;
+        expRenderCohort();
+        if (expState.view === 'summary') expRenderSummary();
+      });
+    }
+
+    function expLoadComparisonMonths() {
+      const months = Array.from(expState.selectedCmpMonths);
+      if (months.length === 0) { showToast('Select at least one comparison month first.', true); return; }
+      expFetchMonthsIfNeeded(months, 'expLoadCmpBtn', 'Load Comparison', () => {
+        expRenderCohort();
+      });
+    }
+
+    function expGetSourceRecords() {
+      const out = [];
+      expState.selectedSourceMonths.forEach((m) => {
+        if (Array.isArray(expState.cacheByMonth[m])) out.push(...expState.cacheByMonth[m]);
+      });
+      return out;
+    }
+
+    function expGetCmpStudentSet() {
+      const set = new Set();
+      expState.selectedCmpMonths.forEach((m) => {
+        (expState.cacheByMonth[m] || []).forEach((r) => {
+          const k = (r.sid || r.sn || '').toLowerCase();
+          if (k) set.add(k);
+        });
+      });
+      return set;
+    }
+
+    function expPopulateFilterDropdowns() {
+      const recs = expGetSourceRecords();
+      const fill = (id, vals, allLabel) => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const prev = sel.value;
+        const sorted = Array.from(vals).filter(Boolean).sort();
+        sel.innerHTML = `<option value="">${allLabel}</option>` + sorted.map((v) => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+        if (sorted.includes(prev)) sel.value = prev;
+      };
+      const sys = new Set(), tp = new Set(), sch = new Set(), grd = new Set(), tc = new Set(), hb = new Set();
+      recs.forEach((r) => {
+        if (r.sys) sys.add(r.sys);
+        if (r.tp) tp.add(r.tp);
+        if (r.sch) sch.add(r.sch);
+        if (r.grd) grd.add(r.grd);
+        (r.tcs || []).forEach((t) => tc.add(t));
+        if (r.hb) hb.add(r.hb);
+      });
+      fill('expFSystem', sys, 'All Systems');
+      fill('expFType', tp, 'All Types');
+      fill('expFSchool', sch, 'All Schools');
+      fill('expFGrade', grd, 'All Grades');
+      fill('expFTeacher', tc, 'All Teachers');
+      fill('expFHandled', hb, 'All ES');
+      fill('expSumSystem', sys, 'All');
+      fill('expSumType', tp, 'All');
+    }
+
+    function expClearCohortFilters() {
+      ['expKeywordInput', 'expFSystem', 'expFType', 'expFBoarding', 'expFSchool', 'expFGrade', 'expFTeacher', 'expFHandled'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      const modeEl = document.getElementById('expCohortStatusMode');
+      if (modeEl) modeEl.value = 'ALL';
+      expRenderCohort();
+    }
+
+    function expFmtMoney(n) {
+      return '$' + Math.round(Number(n || 0)).toLocaleString('en-US');
+    }
+
+    function expSortCohort(col) {
+      if (expState.cohortSort.col === col) {
+        expState.cohortSort.dir = expState.cohortSort.dir === 'asc' ? 'desc' : 'asc';
+      } else {
+        expState.cohortSort.col = col;
+        expState.cohortSort.dir = (col === 'paid' || col === 'os' || col === 'total') ? 'desc' : 'asc';
+      }
+      expRenderCohort();
+    }
+
+    function expRenderCohort() {
+      const tbody = document.getElementById('expCohortTbody');
+      if (!tbody) return;
+      const recs = expGetSourceRecords();
+      if (recs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="12" style="text-align:center; padding:26px; color:#6B7280;">Select one or more <code>YYYY-MM</code> months above and click <strong>Load Selected Months</strong>.</td></tr>';
+        document.getElementById('expCohortCount').textContent = '0';
+        document.getElementById('expCohortSpendMeta').textContent = '';
+        expState.lastCohortRows = [];
+        return;
+      }
+
+      const kwRaw = (document.getElementById('expKeywordInput')?.value || '').trim();
+      const keywords = kwRaw.split(',').map((k) => k.trim().toLowerCase()).filter(Boolean);
+      const kwMode = document.getElementById('expKeywordMode')?.value || 'AND';
+      const fSys = document.getElementById('expFSystem')?.value || '';
+      const fTp = document.getElementById('expFType')?.value || '';
+      const fBrd = document.getElementById('expFBoarding')?.value || '';
+      const fSch = document.getElementById('expFSchool')?.value || '';
+      const fGrd = document.getElementById('expFGrade')?.value || '';
+      const fTc = document.getElementById('expFTeacher')?.value || '';
+      const fHb = document.getElementById('expFHandled')?.value || '';
+      const statusMode = document.getElementById('expCohortStatusMode')?.value || 'ALL';
+      const hasCmp = expState.selectedCmpMonths.size > 0;
+      const cmpSet = hasCmp ? expGetCmpStudentSet() : new Set();
+
+      const stuMap = {};
+      recs.forEach((r) => {
+        if (fSys && r.sys !== fSys) return;
+        if (fTp && r.tp !== fTp) return;
+        if (fBrd && r.brd !== fBrd) return;
+        if (fSch && r.sch !== fSch) return;
+        if (fGrd && r.grd !== fGrd) return;
+        if (fTc && !(r.tcs || []).includes(fTc)) return;
+        if (fHb && r.hb !== fHb) return;
+
+        if (keywords.length > 0) {
+          const hay = [r.bn, r.sub, r.lvl, r.sch, r.tc, r.rem, r.sn, r.sid, r.tp, r.rw, r.sys].join(' ').toLowerCase();
+          const ok = kwMode === 'OR' ? keywords.some((k) => hay.includes(k)) : keywords.every((k) => hay.includes(k));
+          if (!ok) return;
+        }
+
+        const sKey = (r.sid || r.sn || '').toLowerCase();
+        if (!stuMap[sKey]) {
+          const returned = hasCmp ? cmpSet.has(sKey) : false;
+          stuMap[sKey] = {
+            sid: r.sid, sn: r.sn, sch: r.sch, grd: r.grd, brd: r.brd,
+            hb: r.hb, sib: r.sib, bills: [], paid: 0, os: 0,
+            status: hasCmp ? (returned ? 'Returned' : 'Potential') : 'Matched'
+          };
+        }
+        stuMap[sKey].bills.push(r.bn + (r.m ? ` [${r.m}]` : ''));
+        stuMap[sKey].paid += r.paid;
+        stuMap[sKey].os += r.os;
+      });
+
+      let rows = Object.keys(stuMap).map((k) => {
+        const s = stuMap[k];
+        s.total = s.paid + s.os;
+        s.billsStr = Array.from(new Set(s.bills)).join('; ');
+        return s;
+      });
+
+      if (hasCmp && statusMode === 'POTENTIAL') rows = rows.filter((r) => r.status === 'Potential');
+      if (hasCmp && statusMode === 'RETURNED') rows = rows.filter((r) => r.status === 'Returned');
+
+      const { col, dir } = expState.cohortSort;
+      const mult = dir === 'asc' ? 1 : -1;
+      rows.sort((a, b) => {
+        if (typeof a[col] === 'number') return (a[col] - b[col]) * mult;
+        return String(a[col] || '').localeCompare(String(b[col] || '')) * mult;
+      });
+
+      expState.lastCohortRows = rows;
+      const totPaid = rows.reduce((s, r) => s + r.paid, 0);
+      const totOs = rows.reduce((s, r) => s + r.os, 0);
+      document.getElementById('expCohortCount').textContent = rows.length;
+      document.getElementById('expCohortSpendMeta').textContent = `Paid: ${expFmtMoney(totPaid)} · OS: ${expFmtMoney(totOs)} · Total: ${expFmtMoney(totPaid + totOs)}`;
+
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="12" style="text-align:center; padding:24px; color:#6B7280;">No students matched your current filters.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.slice(0, 500).map((r) => {
+        const stCls = r.status === 'Returned' ? 'badge-sent' : (r.status === 'Potential' ? 'badge-pending' : '');
+        return `
+          <tr>
+            <td style="font-family:monospace; font-size:12px;">${escapeHtml(r.sid)}</td>
+            <td style="font-weight:600;">${escapeHtml(r.sn)}</td>
+            <td>${escapeHtml(r.sch)}</td>
+            <td>${escapeHtml(r.grd)}</td>
+            <td>${escapeHtml(r.brd)}</td>
+            <td style="font-size:12px; max-width:280px;">${escapeHtml(r.billsStr)}</td>
+            <td style="text-align:right; color:#047857; font-weight:600;">${expFmtMoney(r.paid)}</td>
+            <td style="text-align:right; color:${r.os > 0 ? '#B45309' : '#6B7280'};">${expFmtMoney(r.os)}</td>
+            <td style="text-align:right; font-weight:700;">${expFmtMoney(r.total)}</td>
+            <td>${escapeHtml(r.hb)}</td>
+            <td>${escapeHtml(r.sib || '—')}</td>
+            <td><span class="badge ${stCls}">${escapeHtml(r.status)}</span></td>
+          </tr>`;
+      }).join('') + (rows.length > 500 ? `<tr><td colspan="12" style="text-align:center; font-size:12px; color:#6B7280;">Showing first 500 of ${rows.length} students (all ${rows.length} included in CSV / Sheet export).</td></tr>` : '');
+    }
+
+    function expSortSummary(col) {
+      if (expState.summarySort.col === col) {
+        expState.summarySort.dir = expState.summarySort.dir === 'asc' ? 'desc' : 'asc';
+      } else {
+        expState.summarySort.col = col;
+        expState.summarySort.dir = col === 'group' ? 'asc' : 'desc';
+      }
+      expRenderSummary();
+    }
+
+    function expRenderSummary() {
+      const tbody = document.getElementById('expSummaryTbody');
+      if (!tbody) return;
+      const recs = expGetSourceRecords();
+      if (recs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:#6B7280;">Load month(s) above to view dynamic sales breakdown.</td></tr>';
+        return;
+      }
+
+      const grpField = document.getElementById('expGroupBy')?.value || 'sch';
+      const grpLabels = { sch: 'School', sys: 'System', sub: 'Subject', tp: 'Course Type', tc: 'Teacher', grd: 'Student Grade', brd: 'Boarding vs. Day', rw: 'Reward Name', hb: 'Handled By' };
+      document.getElementById('expChartLabel').textContent = grpLabels[grpField] || grpField;
+
+      const fSys = document.getElementById('expSumSystem')?.value || '';
+      const fTp = document.getElementById('expSumType')?.value || '';
+      const fBrd = document.getElementById('expSumBoarding')?.value || '';
+      const fPay = document.getElementById('expSumPayStatus')?.value || '';
+      const kw = (document.getElementById('expSumKeyword')?.value || '').trim().toLowerCase();
+
+      const allStuSet = new Set();
+      let grandPaid = 0, grandOs = 0, grandCourses = 0;
+      const gMap = {};
+
+      recs.forEach((r) => {
+        if (fSys && r.sys !== fSys) return;
+        if (fTp && r.tp !== fTp) return;
+        if (fBrd && r.brd !== fBrd) return;
+        if (fPay === 'PAID' && r.paid <= 0) return;
+        if (fPay === 'OS' && r.os <= 0) return;
+        if (kw && ![r.bn, r.sub, r.sch, r.tc, r.sn, r.sid, r.rw, r.sys].join(' ').toLowerCase().includes(kw)) return;
+
+        const sKey = (r.sid || r.sn || '').toLowerCase();
+        if (sKey) allStuSet.add(sKey);
+        grandPaid += r.paid;
+        grandOs += r.os;
+        grandCourses += 1;
+
+        const gName = grpField === 'brd' ? (r.brd === 'Yes' ? 'Boarding' : 'Day Student') : (r[grpField] || '(Unknown)');
+        if (!gMap[gName]) gMap[gName] = { group: gName, stuSet: new Set(), courses: 0, paid: 0, os: 0 };
+        if (sKey) gMap[gName].stuSet.add(sKey);
+        gMap[gName].courses += 1;
+        gMap[gName].paid += r.paid;
+        gMap[gName].os += r.os;
+      });
+
+      const grandTotal = grandPaid + grandOs;
+      const uStu = allStuSet.size;
+      document.getElementById('expKpiStu').textContent = uStu.toLocaleString('en-US');
+      document.getElementById('expKpiCourses').textContent = grandCourses.toLocaleString('en-US');
+      document.getElementById('expKpiPaid').textContent = expFmtMoney(grandPaid);
+      document.getElementById('expKpiOs').textContent = expFmtMoney(grandOs);
+      document.getElementById('expKpiTotal').textContent = expFmtMoney(grandTotal);
+      document.getElementById('expKpiPaidPct').textContent = grandTotal > 0 ? ((grandPaid / grandTotal) * 100).toFixed(1) + '%' : '0%';
+      document.getElementById('expKpiAvg').textContent = uStu > 0 ? expFmtMoney(grandTotal / uStu) : '$0';
+
+      let rows = Object.keys(gMap).map((k) => {
+        const g = gMap[k];
+        const total = g.paid + g.os;
+        const students = g.stuSet.size;
+        return {
+          group: g.group,
+          students: students,
+          courses: g.courses,
+          paid: g.paid,
+          os: g.os,
+          total: total,
+          pct: grandTotal > 0 ? (total / grandTotal) * 100 : 0,
+          avg: students > 0 ? total / students : 0
+        };
+      });
+
+      const { col, dir } = expState.summarySort;
+      const mult = dir === 'asc' ? 1 : -1;
+      rows.sort((a, b) => (typeof a[col] === 'number' ? (a[col] - b[col]) * mult : String(a[col]).localeCompare(String(b[col])) * mult));
+      expState.lastSummaryRows = rows;
+      document.getElementById('expSumGroupCount').textContent = rows.length;
+
+      tbody.innerHTML = rows.map((r) => {
+        const safeG = r.group.replace(/'/g, "\\'");
+        return `
+          <tr class="exp-row-click" onclick="expDrillDown('${grpField}', '${safeG}')">
+            <td style="font-weight:600; color:#A60B2B;">${escapeHtml(r.group)}</td>
+            <td style="text-align:right;">${r.students}</td>
+            <td style="text-align:right;">${r.courses}</td>
+            <td style="text-align:right; color:#047857;">${expFmtMoney(r.paid)}</td>
+            <td style="text-align:right; color:${r.os > 0 ? '#B45309' : '#6B7280'};">${expFmtMoney(r.os)}</td>
+            <td style="text-align:right; font-weight:700;">${expFmtMoney(r.total)}</td>
+            <td style="text-align:right;">${r.pct.toFixed(1)}%</td>
+            <td style="text-align:right;">${expFmtMoney(r.avg)}</td>
+          </tr>`;
+      }).join('') || '<tr><td colspan="8" style="text-align:center; padding:24px; color:#6B7280;">No matching data.</td></tr>';
+
+      expRenderChart(rows);
+    }
+
+    function expRenderChart(rows) {
+      const canvas = document.getElementById('expSummaryChart');
+      if (!canvas || typeof window.Chart === 'undefined') return;
+      if (expState.chartInstance) { expState.chartInstance.destroy(); expState.chartInstance = null; }
+
+      const top = rows.slice().sort((a, b) => b.total - a.total).slice(0, 15);
+      const chartType = document.getElementById('expChartType')?.value || 'bar';
+      const palette = ['#A60B2B', '#1D4ED8', '#047857', '#D97706', '#6D28D9', '#0891B2', '#BE185D', '#4338CA', '#059669', '#EA580C', '#7C3AED', '#2563EB', '#16A34A', '#CA8A04', '#9333EA'];
+
+      expState.chartInstance = new window.Chart(canvas.getContext('2d'), {
+        type: chartType === 'doughnut' ? 'doughnut' : 'bar',
+        data: {
+          labels: top.map((r) => r.group),
+          datasets: [{
+            label: 'Total Sales ($)',
+            data: top.map((r) => Math.round(r.total)),
+            backgroundColor: chartType === 'doughnut' ? palette : '#A60B2B',
+            borderRadius: chartType === 'bar' ? 4 : 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          indexAxis: chartType === 'bar' ? 'y' : 'x',
+          plugins: {
+            legend: { display: chartType === 'doughnut', position: 'right' }
+          }
+        }
+      });
+    }
+
+    function expDrillDown(grpField, groupVal) {
+      expClearCohortFilters();
+      if (grpField === 'sch') document.getElementById('expFSchool').value = groupVal;
+      else if (grpField === 'sys') document.getElementById('expFSystem').value = groupVal;
+      else if (grpField === 'tp') document.getElementById('expFType').value = groupVal;
+      else if (grpField === 'grd') document.getElementById('expFGrade').value = groupVal;
+      else if (grpField === 'hb') document.getElementById('expFHandled').value = groupVal;
+      else if (grpField === 'brd') document.getElementById('expFBoarding').value = groupVal === 'Boarding' ? 'Yes' : 'No';
+      else if (grpField === 'tc') document.getElementById('expFTeacher').value = groupVal;
+      else document.getElementById('expKeywordInput').value = groupVal;
+      expSwitchView('cohort');
+      showToast(`Drilled down to "${groupVal}" in Keyword & Cohort Finder.`);
+    }
+
+    function expDownloadCsv(headers, rows, filename) {
+      const esc = (v) => '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"';
+      const csv = [headers.map(esc).join(',')].concat(rows.map((r) => r.map(esc).join(','))).join('\r\n');
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function expExportCohortCsv() {
+      if (expState.lastCohortRows.length === 0) { showToast('No rows to export.', true); return; }
+      const headers = ['Student ID', 'Student Name', 'School', 'Grade', 'Boarding', 'Matched Courses / Bills', 'Paid ($)', 'OS ($)', 'Total ($)', 'Handled By', 'Sibling', 'Status'];
+      const rows = expState.lastCohortRows.map((r) => [r.sid, r.sn, r.sch, r.grd, r.brd, r.billsStr, Math.round(r.paid), Math.round(r.os), Math.round(r.total), r.hb, r.sib, r.status]);
+      expDownloadCsv(headers, rows, `NTK_Cohort_Finder_${msGetTodayHk()}.csv`);
+      showToast(`Exported ${rows.length} student(s) to CSV.`);
+    }
+
+    function expExportCohortSheet() {
+      if (expState.lastCohortRows.length === 0) { showToast('No rows to export.', true); return; }
+      const btn = document.getElementById('expCohortSheetBtn');
+      btn.disabled = true; btn.textContent = 'Exporting...';
+      const headers = ['Student ID', 'Student Name', 'School', 'Grade', 'Boarding', 'Matched Courses / Bills', 'Paid ($)', 'OS ($)', 'Total ($)', 'Handled By', 'Sibling', 'Status'];
+      const rows = expState.lastCohortRows.map((r) => [r.sid, r.sn, r.sch, r.grd, r.brd, r.billsStr, Math.round(r.paid), Math.round(r.os), Math.round(r.total), r.hb, r.sib, r.status]);
+      const periods = Array.from(expState.selectedSourceMonths).sort().join(', ');
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Export to Google Sheet';
+          showToast(res.message || 'Exported to Google Sheet!', false, res.url || '', 'Open Sheet ↗');
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Export to Google Sheet';
+          showToast((err && err.message) || 'Sheet export failed.', true);
+        })
+        .exportExplorerToSheet({ title: `Cohort Finder (${periods})`, headers, rows });
+    }
+
+    function expExportSummaryCsv() {
+      if (expState.lastSummaryRows.length === 0) { showToast('No summary rows to export.', true); return; }
+      const headers = ['Group Name', 'Unique Students', 'Courses', 'Paid ($)', 'OS ($)', 'Total Sales ($)', '% of Total', 'Avg / Student ($)'];
+      const rows = expState.lastSummaryRows.map((r) => [r.group, r.students, r.courses, Math.round(r.paid), Math.round(r.os), Math.round(r.total), r.pct.toFixed(1) + '%', Math.round(r.avg)]);
+      expDownloadCsv(headers, rows, `NTK_Sales_Summary_${msGetTodayHk()}.csv`);
+      showToast(`Exported ${rows.length} group(s) to CSV.`);
+    }
+
+    function expBuildReportHtml(title, subtitle, headers, rows) {
+      return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+        body { font-family: Arial, sans-serif; color: #111827; font-size: 10pt; margin: 0; }
+        h1 { font-size: 15pt; color: #A60B2B; margin: 0 0 4px 0; }
+        p { font-size: 9pt; color: #4B5563; margin: 0 0 12px 0; }
+        table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+        th { background: #A60B2B; color: #fff; text-align: left; padding: 6px; border: 1px solid #850822; }
+        td { padding: 5px 6px; border: 1px solid #D1D5DB; }
+        tr:nth-child(even) td { background: #F9FAFB; }
+      </style></head><body>
+        <h1>${escapeHtml(title)}</h1><p>${escapeHtml(subtitle)}</p>
+        <table><thead><tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead>
+        <tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      </body></html>`;
+    }
+
+    function expRunPdfExport(btnId, btnLabel, fileName, title, subtitle, headers, rows) {
+      if (typeof hubState !== 'undefined' && !hubState.hasPdfRendererKey) {
+        showToast('Please save your Cloud Run PDF Renderer API Key in Settings (Tab 00) first.', true);
+        return;
+      }
+      const btn = document.getElementById(btnId);
+      btn.disabled = true; btn.textContent = 'Rendering PDF...';
+      const html = expBuildReportHtml(title, subtitle, headers, rows);
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = btnLabel;
+          const bin = atob(res.pdfBase64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const blobUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+          const a = document.createElement('a');
+          a.href = blobUrl; a.download = res.fileName;
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+          showToast(`Downloaded ${res.fileName}`);
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = btnLabel;
+          showToast((err && err.message) || 'PDF export failed.', true);
+        })
+        .exportExplorerToPdf({ html, footerLeft: title, fileName });
+    }
+
+    function expExportCohortPdf() {
+      if (expState.lastCohortRows.length === 0) { showToast('No rows to export.', true); return; }
+      const periods = Array.from(expState.selectedSourceMonths).sort().join(', ');
+      const headers = ['ID', 'Student', 'School', 'Grade', 'Matched Courses', 'Paid', 'OS', 'Total', 'ES', 'Status'];
+      const rows = expState.lastCohortRows.map((r) => [r.sid, r.sn, r.sch, r.grd, r.billsStr, expFmtMoney(r.paid), expFmtMoney(r.os), expFmtMoney(r.total), r.hb, r.status]);
+      expRunPdfExport('expCohortPdfBtn', 'Export PDF', 'Cohort_Finder', `NTK Cohort Finder (${periods})`, `${rows.length} matched student(s)`, headers, rows);
+    }
+
+    function expExportSummaryPdf() {
+      if (expState.lastSummaryRows.length === 0) { showToast('No summary rows to export.', true); return; }
+      const periods = Array.from(expState.selectedSourceMonths).sort().join(', ');
+      const grpLabel = document.getElementById('expChartLabel')?.textContent || 'Group';
+      const headers = ['Group Name', 'Students', 'Courses', 'Paid ($)', 'OS ($)', 'Total Sales ($)', '% Share', 'Avg / Student'];
+      const rows = expState.lastSummaryRows.map((r) => [r.group, r.students, r.courses, expFmtMoney(r.paid), expFmtMoney(r.os), expFmtMoney(r.total), r.pct.toFixed(1) + '%', expFmtMoney(r.avg)]);
+      expRunPdfExport('expSumPdfBtn', 'Export PDF', `Sales_Summary_${grpLabel}`, `NTK Sales Summary by ${grpLabel} (${periods})`, `${rows.length} group(s)`, headers, rows);
     }
 </script>
 </body>
