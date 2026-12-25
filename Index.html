@@ -836,7 +836,7 @@
       <div class="brand-text">
         <div class="brand-title">Daily Work Hub</div>
         <div class="brand-sub">NTK Academic Group</div>
-        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.30</div>
+        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.31</div>
       </div>
     </div>
     <nav class="nav" id="sidebarNav">
@@ -6323,110 +6323,223 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
     }
 
     /* ==================== PDFMAKE VECTOR PDF GENERATOR ==================== */
+    function msReadBracedAt(str, openBraceIdx) {
+      if (str[openBraceIdx] !== '{') return null;
+      let depth = 1;
+      let i = openBraceIdx + 1;
+      while (i < str.length && depth > 0) {
+        if (str[i] === '\\' && i + 1 < str.length) { i += 2; continue; }
+        if (str[i] === '{') depth++;
+        else if (str[i] === '}') depth--;
+        i++;
+      }
+      return { content: str.slice(openBraceIdx + 1, i - 1), nextIdx: i };
+    }
+
+    function msFormatChemCharge(raw) {
+      return String(raw || '').replace(/-/g, '−');
+    }
+
     function msConvertChemToPdfSpans(chemStr) {
       let s = String(chemStr || '')
-        .replace(/<=>|<->|\\rightleftharpoons/g, ' <=> ')
-        .replace(/->|\\rightarrow/g, ' → ')
-        .replace(/<-|\\leftarrow/g, ' ← ')
-        .replace(/\^\{([^}]+)\}/g, '^($1)')
-        .replace(/_\{([^}]+)\}/g, '_($1)');
+        // Arrow with optional label: ->[heat], <=>[cat.]
+        .replace(/<=>\[([^\]]+)\]/g, ' ↔ ($1) ')
+        .replace(/<->\[([^\]]+)\]/g, ' ↔ ($1) ')
+        .replace(/->\[([^\]]+)\]/g, ' → ($1) ')
+        .replace(/<-\[([^\]]+)\]/g, ' ← ($1) ')
+        // Plain arrows
+        .replace(/<=>|<->|\\rightleftharpoons\b|\\longleftrightarrow\b/g, ' ↔ ')
+        .replace(/->|\\longrightarrow\b|\\rightarrow\b|\\to\b/g, ' → ')
+        .replace(/<-|\\longleftarrow\b|\\leftarrow\b/g, ' ← ')
+        // Hydrate dot (. or * between formula and coefficient/water)
+        .replace(/([A-Za-z0-9)\]])(?:\.|\*)(?=[0-9A-Za-z])/g, '$1·')
+        // Clean stray math spaces/commands inside \ce
+        .replace(/\\text\{([^}]*)\}/g, '$1')
+        .replace(/\\mathrm\{([^}]*)\}/g, '$1')
+        .replace(/\\Delta\b/g, 'Δ')
+        .replace(/\\circ\b|\^\\circ/g, '°')
+        .replace(/\s{2,}/g, ' ');
 
       const spans = [];
+      let buf = '';
+      const flushBuf = () => {
+        if (buf) { spans.push({ text: buf, italics: false }); buf = ''; }
+      };
+
       let i = 0;
       while (i < s.length) {
-        if (s[i] === '^' && s[i + 1] === '(') {
-          const end = s.indexOf(')', i + 2);
-          if (end > -1) {
-            spans.push({ text: s.slice(i + 2, end), sup: true });
-            i = end + 1;
-            continue;
-          }
+        // State symbols (s), (l), (g), (aq) — keep upright normal text
+        const stateMatch = s.slice(i).match(/^\((?:aq|s|l|g)\)/);
+        if (stateMatch) {
+          buf += stateMatch[0];
+          i += stateMatch[0].length;
+          continue;
         }
-        if (s[i] === '_' && s[i + 1] === '(') {
-          const end = s.indexOf(')', i + 2);
-          if (end > -1) {
-            spans.push({ text: s.slice(i + 2, end), sub: true });
-            i = end + 1;
-            continue;
-          }
-        }
+
+        // Explicit superscript: ^{2-}, ^2-, ^+, ^-
         if (s[i] === '^' && i + 1 < s.length) {
-          const m = s.slice(i + 1).match(/^([0-9]*[+-]|[0-9]+)/);
-          if (m) {
-            spans.push({ text: m[1], sup: true });
-            i += 1 + m[1].length;
+          if (s[i + 1] === '{') {
+            const br = msReadBracedAt(s, i + 1);
+            if (br) {
+              flushBuf();
+              spans.push({ text: msFormatChemCharge(br.content), sup: true, italics: false });
+              i = br.nextIdx;
+              continue;
+            }
+          }
+          const mSup = s.slice(i + 1).match(/^([0-9]*[+-]|[0-9]+)/);
+          if (mSup) {
+            flushBuf();
+            spans.push({ text: msFormatChemCharge(mSup[1]), sup: true, italics: false });
+            i += 1 + mSup[1].length;
             continue;
           }
         }
-        // Formula subscript digits after letter or closing bracket/paren
+
+        // Explicit subscript: _{2}, _x
+        if (s[i] === '_' && i + 1 < s.length) {
+          if (s[i + 1] === '{') {
+            const br = msReadBracedAt(s, i + 1);
+            if (br) {
+              flushBuf();
+              spans.push({ text: br.content, sub: true, italics: false });
+              i = br.nextIdx;
+              continue;
+            }
+          } else {
+            flushBuf();
+            spans.push({ text: s[i + 1], sub: true, italics: false });
+            i += 2;
+            continue;
+          }
+        }
+
+        // Trailing unbraced ionic charge (e.g. NH4+, OH-, e-)
+        if ((s[i] === '+' || s[i] === '-') && i > 0 && /[A-Za-z0-9)\]]/.test(s[i - 1])) {
+          const nextCh = s[i + 1] || '';
+          if (nextCh === '' || nextCh === ' ' || nextCh === '(' || nextCh === ',' || nextCh === ';') {
+            flushBuf();
+            spans.push({ text: msFormatChemCharge(s[i]), sup: true, italics: false });
+            i++;
+            continue;
+          }
+        }
+
+        // Formula subscript digits immediately after element letter or ) / ]
         if (/[0-9]/.test(s[i]) && i > 0 && /[A-Za-z)\]]/.test(s[i - 1])) {
           let j = i;
           while (j < s.length && /[0-9]/.test(s[j])) j++;
-          spans.push({ text: s.slice(i, j), sub: true });
+          flushBuf();
+          spans.push({ text: s.slice(i, j), sub: true, italics: false });
           i = j;
           continue;
         }
-        spans.push(s[i]);
+
+        buf += s[i];
         i++;
       }
+      flushBuf();
       return spans;
     }
 
     function msConvertMathToPdfSpans(mathStr) {
-      let s = String(mathStr || '')
-        .replace(/\\text\{([^}]*)\}/g, '$1')
-        .replace(/\\mathrm\{([^}]*)\}/g, '$1')
-        .replace(/\\textbf\{([^}]*)\}/g, '$1')
-        .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)')
-        .replace(/\\times\b/g, '×')
-        .replace(/\\div\b/g, '÷')
-        .replace(/\\pm\b/g, '±')
-        .replace(/\\cdot\b/g, '·')
-        .replace(/\\rightleftharpoons\b/g, ' <=> ')
-        .replace(/\\rightarrow\b|\\to\b/g, '→')
-        .replace(/\\leftarrow\b/g, '←')
-        .replace(/\\Delta\b/g, 'Δ')
-        .replace(/\\leq\b|\\le\b/g, '≤')
-        .replace(/\\geq\b|\\ge\b/g, '≥')
-        .replace(/\\neq\b|\\ne\b/g, '≠')
-        .replace(/\\approx\b/g, '≈')
-        .replace(/\\circ\b/g, '°')
-        .replace(/\^\\circ/g, '°')
-        .replace(/\\alpha\b/g, 'α')
-        .replace(/\\beta\b/g, 'β')
-        .replace(/\\gamma\b/g, 'γ')
-        .replace(/\\lambda\b/g, 'λ')
-        .replace(/\\mu\b/g, 'µ')
-        .replace(/\\pi\b/g, 'π')
-        .replace(/\\degree\b/g, '°')
-        .replace(/\\,|\\;|\\:|\\!/g, ' ')
-        .replace(/\\left|\\right/g, '')
-        .replace(/\\([%$&#_])/g, '$1');
-
+      let s = String(mathStr || '');
       const spans = [];
       let i = 0;
+
+      const pushText = (t) => { if (t) spans.push(t); };
+
       while (i < s.length) {
+        // 1. Handle \ce{...} inside math ($...$ / $$...$$)
+        if (s.startsWith('\\ce{', i)) {
+          const br = msReadBracedAt(s, i + 3);
+          if (br) {
+            spans.push(...msConvertChemToPdfSpans(br.content));
+            i = br.nextIdx;
+            continue;
+          }
+        }
+
+        // 2. Handle \frac{a}{b}
+        if (s.startsWith('\\frac{', i)) {
+          const num = msReadBracedAt(s, i + 5);
+          if (num && s[num.nextIdx] === '{') {
+            const den = msReadBracedAt(s, num.nextIdx);
+            if (den) {
+              pushText('(');
+              spans.push(...msConvertMathToPdfSpans(num.content));
+              pushText(')/(');
+              spans.push(...msConvertMathToPdfSpans(den.content));
+              pushText(')');
+              i = den.nextIdx;
+              continue;
+            }
+          }
+        }
+
+        // 3. Handle \text{...}, \mathrm{...}, \textbf{...}
+        const textCmdMatch = s.slice(i).match(/^\\(text|mathrm|textbf|operatorname)\{/);
+        if (textCmdMatch) {
+          const br = msReadBracedAt(s, i + textCmdMatch[0].length - 1);
+          if (br) {
+            if (textCmdMatch[1] === 'textbf') spans.push({ text: br.content, bold: true, italics: false });
+            else spans.push({ text: br.content, italics: false });
+            i = br.nextIdx;
+            continue;
+          }
+        }
+
+        // 4. Handle LaTeX symbol commands
+        if (s[i] === '\\') {
+          const cmdMatch = s.slice(i).match(/^\\([A-Za-z]+|[,;:!%$&#_])/);
+          if (cmdMatch) {
+            const cmd = cmdMatch[1];
+            const symMap = {
+              times: '×', div: '÷', pm: '±', cdot: '·',
+              rightleftharpoons: ' ↔ ', longleftrightarrow: ' ↔ ', leftrightarrow: ' ↔ ',
+              longrightarrow: ' → ', rightarrow: ' → ', to: ' → ',
+              longleftarrow: ' ← ', leftarrow: ' ← ',
+              Delta: 'Δ', leq: '≤', le: '≤', geq: '≥', ge: '≥',
+              neq: '≠', ne: '≠', approx: '≈', circ: '°', degree: '°',
+              alpha: 'α', beta: 'β', gamma: 'γ', lambda: 'λ', mu: 'µ', pi: 'π',
+              left: '', right: '', ',': ' ', ';': ' ', ':': ' ', '!': '',
+              '%': '%', '$': '$', '&': '&', '#': '#', '_': '_'
+            };
+            if (Object.prototype.hasOwnProperty.call(symMap, cmd)) {
+              pushText(symMap[cmd]);
+            }
+            i += cmdMatch[0].length;
+            continue;
+          }
+        }
+
+        // 5. Handle subscript _ and superscript ^
         if ((s[i] === '_' || s[i] === '^') && i + 1 < s.length) {
           const isSup = s[i] === '^';
           let val = '';
           if (s[i + 1] === '{') {
-            const end = s.indexOf('}', i + 2);
-            if (end > -1) {
-              val = s.slice(i + 2, end);
-              i = end + 1;
+            const br = msReadBracedAt(s, i + 1);
+            if (br) {
+              val = br.content;
+              i = br.nextIdx;
             } else {
               val = s[i + 1];
               i += 2;
             }
+          } else if (s.startsWith('\\circ', i + 1)) {
+            val = '°';
+            i += 6;
           } else {
             val = s[i + 1];
             i += 2;
           }
-          if (val === '°') spans.push('°');
+          val = val.replace(/\\circ\b/g, '°').replace(/-/g, '−');
+          if (val === '°') pushText('°');
           else spans.push(isSup ? { text: val, sup: true } : { text: val, sub: true });
           continue;
         }
-        // Single-letter variable in math -> italics
+
+        // 6. Single-letter math variable -> italics
         if (/[A-Za-z]/.test(s[i])) {
           const prevOk = i === 0 || !/[A-Za-z]/.test(s[i - 1]);
           const nextOk = i + 1 >= s.length || !/[A-Za-z]/.test(s[i + 1]);
@@ -6436,7 +6549,8 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
             continue;
           }
         }
-        spans.push(s[i]);
+
+        pushText(s[i]);
         i++;
       }
       return spans;
@@ -6449,33 +6563,131 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         .replace(/\\item\s+/g, '• ')
         .replace(/\\\\/g, '\n')
         .replace(/---/g, '—')
-        .replace(/--/g, '–')
-        .replace(/\\([%$&#_])/g, '$1');
+        .replace(/--/g, '–');
 
       const out = [];
-      const tokenRe = /\\ce\{([^}]*(?:\{[^}]*\}[^}]*)*)\}|\\textbf\{([^}]*)\}|\\(?:textit|emph)\{([^}]*)\}|\$\$([\s\S]*?)\$\$|\$([^$]+)\$|\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]/g;
+      let i = 0;
+      let buf = '';
+      const flushBuf = () => {
+        if (buf) {
+          out.push(buf.replace(/\\([%$&#_])/g, '$1'));
+          buf = '';
+        }
+      };
+
+      while (i < s.length) {
+        // Standalone \ce{...}
+        if (s.startsWith('\\ce{', i)) {
+          const br = msReadBracedAt(s, i + 3);
+          if (br) {
+            flushBuf();
+            out.push(...msConvertChemToPdfSpans(br.content));
+            i = br.nextIdx;
+            continue;
+          }
+        }
+        // \textbf{...}
+        if (s.startsWith('\\textbf{', i)) {
+          const br = msReadBracedAt(s, i + 7);
+          if (br) {
+            flushBuf();
+            out.push({ text: msInlineLatexToPdfText(br.content), bold: true });
+            i = br.nextIdx;
+            continue;
+          }
+        }
+        // \textit{...} or \emph{...}
+        if (s.startsWith('\\textit{', i) || s.startsWith('\\emph{', i)) {
+          const openIdx = s.indexOf('{', i);
+          const br = msReadBracedAt(s, openIdx);
+          if (br) {
+            flushBuf();
+            out.push({ text: msInlineLatexToPdfText(br.content), italics: true });
+            i = br.nextIdx;
+            continue;
+          }
+        }
+        // Display math $$...$$
+        if (s.startsWith('$$', i)) {
+          const end = s.indexOf('$$', i + 2);
+          if (end > -1) {
+            flushBuf();
+            out.push(...msConvertMathToPdfSpans(s.slice(i + 2, end)));
+            i = end + 2;
+            continue;
+          }
+        }
+        // Display math \[...\]
+        if (s.startsWith('\\[', i)) {
+          const end = s.indexOf('\\]', i + 2);
+          if (end > -1) {
+            flushBuf();
+            out.push(...msConvertMathToPdfSpans(s.slice(i + 2, end)));
+            i = end + 2;
+            continue;
+          }
+        }
+        // Inline math \(...\)
+        if (s.startsWith('\\(', i)) {
+          const end = s.indexOf('\\)', i + 2);
+          if (end > -1) {
+            flushBuf();
+            out.push(...msConvertMathToPdfSpans(s.slice(i + 2, end)));
+            i = end + 2;
+            continue;
+          }
+        }
+        // Inline math $...$
+        if (s[i] === '$' && s[i + 1] !== '$') {
+          const end = s.indexOf('$', i + 1);
+          if (end > -1) {
+            flushBuf();
+            out.push(...msConvertMathToPdfSpans(s.slice(i + 1, end)));
+            i = end + 1;
+            continue;
+          }
+        }
+
+        buf += s[i];
+        i++;
+      }
+      flushBuf();
+      return out.length === 1 && typeof out[0] === 'string' ? out[0] : out;
+    }
+
+    /**
+     * Converts a text block that may contain standalone display equations ($$...$$ or \[...\])
+     * into an array of pdfmake nodes, centering display equations with clean vertical spacing.
+     */
+    function msLatexBlockToPdfNodes(rawStr, styleOpts) {
+      const opts = styleOpts || { fontSize: 10, lineHeight: 1.35 };
+      const s = String(rawStr || '').trim();
+      if (!s) return [];
+      const dispRe = /\$\$([\s\S]*?)\$\$|\\\[([\s\S]*?)\\\]/g;
+      const nodes = [];
       let lastIdx = 0;
       let m;
-      while ((m = tokenRe.exec(s)) !== null) {
-        if (m.index > lastIdx) {
-          out.push(s.slice(lastIdx, m.index));
+      while ((m = dispRe.exec(s)) !== null) {
+        const before = s.slice(lastIdx, m.index).trim();
+        if (before) {
+          nodes.push(Object.assign({ text: msInlineLatexToPdfText(before) }, opts));
         }
-        if (m[1] !== undefined) {
-          out.push(...msConvertChemToPdfSpans(m[1]));
-        } else if (m[2] !== undefined) {
-          out.push({ text: msInlineLatexToPdfText(m[2]), bold: true });
-        } else if (m[3] !== undefined) {
-          out.push({ text: msInlineLatexToPdfText(m[3]), italics: true });
-        } else {
-          const mathInner = m[4] || m[5] || m[6] || m[7] || '';
-          out.push(...msConvertMathToPdfSpans(mathInner));
+        const eqInner = (m[1] !== undefined ? m[1] : m[2]).trim();
+        if (eqInner) {
+          nodes.push({
+            text: msConvertMathToPdfSpans(eqInner),
+            fontSize: opts.fontSize || 10,
+            alignment: 'center',
+            margin: [0, 4, 0, 4]
+          });
         }
-        lastIdx = tokenRe.lastIndex;
+        lastIdx = dispRe.lastIndex;
       }
-      if (lastIdx < s.length) {
-        out.push(s.slice(lastIdx));
+      const after = s.slice(lastIdx).trim();
+      if (after) {
+        nodes.push(Object.assign({ text: msInlineLatexToPdfText(after) }, opts));
       }
-      return out.length === 1 && typeof out[0] === 'string' ? out[0] : out;
+      return nodes.length > 0 ? nodes : [Object.assign({ text: msInlineLatexToPdfText(s) }, opts)];
     }
 
     function msBuildPdfAnswerLines(count, widthPt) {
@@ -6698,7 +6910,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
               body: [[{
                 stack: [
                   { text: `${tagLabel}  ·  ${(envTitle || (env === 'examtip' ? 'Examiner Guidance' : 'Key Note')).toUpperCase()}`, fontSize: 8.5, bold: true, color: '#000000', margin: [0, 0, 0, 4] },
-                  { text: msInlineLatexToPdfText(inner), fontSize: 9.8, lineHeight: 1.35 }
+                  ...msLatexBlockToPdfNodes(inner, { fontSize: 9.8, lineHeight: 1.35 })
                 ],
                 fillColor: bg,
                 margin: [8, 6, 8, 6]
@@ -6720,12 +6932,12 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
           const solText = (parts[1] || '').trim();
           const boxStack = [
             { text: `EXAMPLE  ·  ${(envTitle || 'Worked Example').toUpperCase()}`, fontSize: 8.5, bold: true, color: '#000000', margin: [0, 0, 0, 4] },
-            { text: msInlineLatexToPdfText(qText), fontSize: 9.8, lineHeight: 1.35 }
+            ...msLatexBlockToPdfNodes(qText, { fontSize: 9.8, lineHeight: 1.35 })
           ];
           if (solText) {
             boxStack.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: 495, y2: 0, lineWidth: 0.6, dash: { length: 2 }, lineColor: '#6B7280' }], margin: [0, 6, 0, 5] });
             boxStack.push({ text: 'SOLUTION', fontSize: 8, bold: true, color: '#374151', margin: [0, 0, 0, 3] });
-            boxStack.push({ text: msInlineLatexToPdfText(solText), fontSize: 9.6, lineHeight: 1.35 });
+            boxStack.push(...msLatexBlockToPdfNodes(solText, { fontSize: 9.6, lineHeight: 1.35 }));
           }
           pushStudentBlock({
             table: { widths: ['*'], body: [[{ stack: boxStack, margin: [8, 6, 8, 6] }]] },
@@ -6795,7 +7007,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
               {
                 columns: [
                   { text: `${qCounter}.`, width: 20, bold: true, fontSize: 10 },
-                  { text: msInlineLatexToPdfText(stem), width: '*', fontSize: 10, lineHeight: 1.35 },
+                  { stack: msLatexBlockToPdfNodes(stem, { fontSize: 10, lineHeight: 1.35 }), width: '*' },
                   { text: `[${pts}]`, width: 28, bold: true, fontSize: 9, alignment: 'right' }
                 ],
                 columnGap: 4
@@ -6834,7 +7046,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
                   {
                     columns: [
                       { text: `(${letter})`, width: 22, bold: true, fontSize: 9.5 },
-                      { stack: [{ text: msInlineLatexToPdfText(sp.cleaned), fontSize: 10, lineHeight: 1.35 }, ...sp.spaceNodes], width: '*' },
+                      { stack: [...msLatexBlockToPdfNodes(sp.cleaned, { fontSize: 10, lineHeight: 1.35 }), ...sp.spaceNodes], width: '*' },
                       { text: `[${pMarks}]`, width: 28, bold: true, fontSize: 9, alignment: 'right' }
                     ],
                     columnGap: 4
@@ -6849,7 +7061,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
             const stemNode = {
               columns: [
                 { text: `${currentQ}.`, width: 20, bold: true, fontSize: 10 },
-                { text: msInlineLatexToPdfText(stemRaw), width: '*', fontSize: 10, lineHeight: 1.35 }
+                { stack: msLatexBlockToPdfNodes(stemRaw, { fontSize: 10, lineHeight: 1.35 }), width: '*' }
               ],
               columnGap: 4,
               margin: [0, 0, 0, 4]
@@ -6874,7 +7086,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
             pushStudentBlock({
               columns: [
                 { text: `${currentQ}.`, width: 20, bold: true, fontSize: 10 },
-                { stack: [{ text: msInlineLatexToPdfText(sp.cleaned), fontSize: 10, lineHeight: 1.35 }, ...sp.spaceNodes], width: '*' },
+                { stack: [...msLatexBlockToPdfNodes(sp.cleaned, { fontSize: 10, lineHeight: 1.35 }), ...sp.spaceNodes], width: '*' },
                 { text: `[${pts}]`, width: 28, bold: true, fontSize: 9, alignment: 'right' }
               ],
               columnGap: 4,
@@ -6928,7 +7140,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
                       ],
                       margin: [0, 0, 0, 4]
                     },
-                    { text: msInlineLatexToPdfText(item.body), fontSize: 9.5, lineHeight: 1.35 }
+                    ...msLatexBlockToPdfNodes(item.body, { fontSize: 9.5, lineHeight: 1.35 })
                   ],
                   fillColor: '#F9FAFB',
                   margin: [8, 6, 8, 6]
