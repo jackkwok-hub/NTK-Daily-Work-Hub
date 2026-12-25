@@ -363,12 +363,25 @@ function generateSharedFeedbackSheet(payload) {
   // Tab 1: Master Summary (reuse default Sheet1)
   const masterSheet = ss.getSheets()[0];
   masterSheet.setName('Master Summary');
-  masterSheet.getRange(1, 1, 1, feedbackHeaders.length)
+  // Row 1: Merged instruction banner
+  const bannerRange = masterSheet.getRange(1, 1, 1, feedbackHeaders.length);
+  bannerRange.merge()
+    .setValue('⚠️ READ-ONLY SUMMARY: Teachers, please do NOT edit this tab. Click your own name tab at the bottom (or use the direct link in your email) to enter your feedback — it will sync here automatically.')
+    .setBackground('#FFF8E1')
+    .setFontColor('#78350F')
+    .setFontWeight('bold')
+    .setFontSize(10)
+    .setWrap(true)
+    .setVerticalAlignment('middle');
+  masterSheet.setRowHeight(1, 38);
+
+  // Row 2: Red table header bar
+  masterSheet.getRange(2, 1, 1, feedbackHeaders.length)
     .setValues([feedbackHeaders])
     .setFontWeight('bold')
     .setBackground('#A60B2B')
     .setFontColor('#FFFFFF');
-  masterSheet.setFrozenRows(1);
+  masterSheet.setFrozenRows(2);
 
   // Tab 2: Completion Tracker
   const trackerSheet = ss.insertSheet('Completion Tracker');
@@ -434,10 +447,10 @@ function generateSharedFeedbackSheet(payload) {
     ]);
   });
 
-  // Wire Master Summary live QUERY formula
+  // Wire Master Summary live QUERY formula at Row 3 (below banner + header)
   if (queryRanges.length > 0) {
     const queryFormula = '=QUERY({' + queryRanges.join('; ') + '}, "SELECT * WHERE Col1 IS NOT NULL", 0)';
-    masterSheet.getRange('A2').setFormula(queryFormula);
+    masterSheet.getRange('A3').setFormula(queryFormula);
   }
   masterSheet.autoResizeColumns(1, 9);
   masterSheet.setColumnWidth(10, 340);
@@ -470,8 +483,28 @@ function generateSharedFeedbackSheet(payload) {
   }
   trackerSheet.autoResizeColumns(1, trackerHeaders.length);
 
-  // Share with teachers (guarded by Global Test Mode)
-  const shareRes = shareHubSpreadsheet_(ss, Object.keys(allEmailsSet));
+  // Share with all teachers who have a tab + all ES Team members from Staff Directory (guarded by Global Test Mode)
+  const teacherEmails = Object.keys(allEmailsSet).sort();
+  const esEmails = getStaffDirectoryStore_()
+    .filter((s) => s.group === 'ES Team' && s.email && String(s.email).includes('@'))
+    .map((s) => String(s.email).trim().toLowerCase())
+    .sort();
+  const combinedEmails = Array.from(new Set(teacherEmails.concat(esEmails)));
+
+  const shareRes = shareHubSpreadsheet_(ss, combinedEmails);
+
+  // Protect Master Summary & Completion Tracker so teachers cannot accidentally overwrite formulas
+  try {
+    const owner = Session.getEffectiveUser();
+    const protectReadOnlySheet_ = (sh) => {
+      const prot = sh.protect().setDescription('Read-only summary — teachers please fill in your own tab');
+      prot.addEditor(owner);
+      prot.removeEditors(prot.getEditors());
+      if (prot.canDomainEdit()) prot.setDomainEdit(false);
+    };
+    protectReadOnlySheet_(masterSheet);
+    protectReadOnlySheet_(trackerSheet);
+  } catch (e) {}
 
   // Persist generated sheet + per-teacher #gid links
   const props = PropertiesService.getUserProperties();
@@ -486,6 +519,8 @@ function generateSharedFeedbackSheet(payload) {
     createdAt: stamp,
     teacherCount: teacherNames.length,
     teacherLinks: teacherLinks,
+    sharedTeachers: teacherEmails,
+    sharedEs: esEmails,
     isTest: shareRes.isTest
   };
   props.setProperty('CF_GENERATED_SHEETS', JSON.stringify(generatedSheets));
@@ -498,8 +533,8 @@ function generateSharedFeedbackSheet(payload) {
   props.setProperty('CF_CONFIG', JSON.stringify(cfg));
 
   const shareSummary = shareRes.isTest
-    ? ('TEST MODE: Created sheet without adding ' + shareRes.intendedEditors.length + ' real teacher(s) as editors.')
-    : ('Shared with ' + shareRes.shared.length + ' teacher(s) as editors.');
+    ? ('TEST MODE: Sharing blocked. Intended editors: ' + teacherEmails.length + ' teacher(s) + ' + esEmails.length + ' ES.')
+    : ('Shared as Editor with ' + teacherEmails.length + ' teacher(s) + ' + esEmails.length + ' ES (' + shareRes.shared.length + ' total).');
 
   return {
     ok: true,
@@ -509,9 +544,11 @@ function generateSharedFeedbackSheet(payload) {
     teacherCount: teacherNames.length,
     teacherLinks: teacherLinks,
     generatedSheets: generatedSheets,
+    sharedTeachers: teacherEmails,
+    sharedEs: esEmails,
     intendedEditors: shareRes.intendedEditors,
     sharedEditors: shareRes.shared,
-    message: 'Created "' + title + '" (' + teacherNames.length + ' teacher tabs + Master Summary + Completion Tracker). ' + shareSummary
+    message: 'Created "' + title + '" (' + teacherNames.length + ' teacher tabs + protected Master Summary & Completion Tracker). ' + shareSummary
   };
 }
 
