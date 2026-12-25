@@ -540,6 +540,7 @@
     #ms-a4-preview .meta-fill-line { flex: 1; border-bottom: 1px solid #6b7280; min-width: 40px; height: 12px; }
     #ms-a4-preview .meta-value { font-weight: 600; color: #000; }
     #ms-a4-preview .exam-section-bar { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5px solid #000; padding-bottom: 3px; margin-top: 22px; margin-bottom: 14px; font-family: Arial, sans-serif; break-after: avoid; page-break-after: avoid; }
+    #ms-a4-preview .section-lead-group { break-inside: avoid; page-break-inside: avoid; }
     #ms-a4-preview .exam-section-title { font-size: 10.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #000; }
     #ms-a4-preview .exam-section-marks { font-size: 9pt; font-weight: 700; color: #111827; }
     #ms-a4-preview .note-box { margin: 12px 0 14px 0; padding: 9px 12px; break-inside: avoid; page-break-inside: avoid; }
@@ -818,7 +819,7 @@
     @page { size: A4 portrait; margin: 12mm 12mm 16mm 12mm; }
     @media print {
       body.ms-printing { display: block !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
-      body.ms-printing .sidebar, body.ms-printing .topbar, body.ms-printing .ms-editor-pane, body.ms-printing .toast, body.ms-printing .modal-backdrop, body.ms-printing .view-panel:not(#view-materials), body.ms-printing #ms-a4-preview .exam-footer { display: none !important; }
+      body.ms-printing .sidebar, body.ms-printing .topbar, body.ms-printing .test-mode-banner, body.ms-printing .ms-editor-pane, body.ms-printing .toast, body.ms-printing .modal-backdrop, body.ms-printing .view-panel:not(#view-materials), body.ms-printing #ms-a4-preview .exam-footer { display: none !important; }
       body.ms-printing .main, body.ms-printing #view-materials, body.ms-printing .ms-studio-wrap, body.ms-printing .ms-preview-scroll { display: block !important; width: 100% !important; height: auto !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; background: #fff !important; }
       body.ms-printing #ms-a4-preview.ms-a4-sheet { box-shadow: none !important; border: none !important; padding: 0 !important; max-width: none !important; min-height: auto !important; margin: 0 !important; }
       body.ms-printing #ms-a4-preview .page-break-before { page-break-before: always !important; break-before: page !important; border-top: none !important; margin-top: 0 !important; padding-top: 0 !important; }
@@ -834,7 +835,7 @@
       <div class="brand-text">
         <div class="brand-title">Daily Work Hub</div>
         <div class="brand-sub">NTK Academic Group</div>
-        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.28</div>
+        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.29</div>
       </div>
     </div>
     <nav class="nav" id="sidebarNav">
@@ -1928,6 +1929,7 @@
           </label>
           <button class="btn" id="ms-btn-drive" type="button" onclick="msSaveToDrive()">Save .tex to Drive</button>
           <button class="btn" type="button" onclick="msDownloadTex()">Export .tex</button>
+          <button class="btn btn-soft" id="ms-btn-dl-pdf" type="button" onclick="msDownloadPdf()">Download PDF</button>
           <button class="btn btn-soft" id="ms-btn-save-pdf" type="button" onclick="msSavePdfToDrive()">Save PDF to Drive</button>
           <button class="btn btn-primary" type="button" onclick="msPrintPdf()">Print / Save PDF</button>
         </div>
@@ -5953,14 +5955,48 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       return 'ACADEMIC CURRICULUM ASSESSMENT';
     }
 
+    function msSanitizeFileSlug(str, maxLen) {
+      const clean = String(str || '')
+        .trim()
+        .replace(/[\\/:*?"<>|]+/g, '')
+        .replace(/\s+/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_+|_+$/g, '');
+      return maxLen ? clean.slice(0, maxLen) : clean;
+    }
+
+    function msGetTypeSuffix() {
+      const mode = String(msState.mode || 'combined').toLowerCase();
+      const view = String(msState.view || 'student').toLowerCase();
+      if (view === 'markscheme') return 'MarkScheme';
+      if (mode === 'notes') return 'Notes';
+      if (mode === 'worksheet') return view === 'full' ? 'Worksheet_MS' : 'Worksheet';
+      return 'Combined';
+    }
+
     function msGetFilename() {
-      const lvl = (msState.level || 'LEVEL').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
-      const subj = (msState.subject || 'Subject').replace(/[^A-Za-z0-9]+/g, '');
-      const rawTopic = (msState.syllabusCode || '').trim() || (msState.topic || 'Topic').split(/[—–:-]/)[0].trim();
-      const topicSlug = rawTopic.replace(/[^A-Za-z0-9.]+/g, '').slice(0, 20) || 'Topic';
-      const dur = `${msState.duration || 30}m`;
-      const dt = msState.date || new Date().toISOString().slice(0, 10);
-      return `${lvl}_${subj}_${topicSlug}_${dur}_${dt}`;
+      const dt = /^\d{4}-\d{2}-\d{2}$/.test(String(msState.date || '').trim())
+        ? String(msState.date).trim()
+        : msGetTodayHk();
+      const studentPart = msSanitizeFileSlug(msState.studentName || '', 32);
+      const rawCode = String(msState.syllabusCode || '').trim();
+      let rawTitle = String(msState.topic || '').trim();
+      if (rawCode && rawTitle) {
+        const codeEsc = rawCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        rawTitle = rawTitle.replace(new RegExp('^' + codeEsc + '\\s*[—–:\\-]?\\s*', 'i'), '').trim();
+      }
+      const codePart = msSanitizeFileSlug(rawCode, 20);
+      const titlePart = msSanitizeFileSlug(rawTitle, 40);
+      const typeSuffix = msGetTypeSuffix();
+      const isTest = (typeof hubState !== 'undefined' && hubState.testMode);
+
+      const parts = [dt];
+      if (studentPart) parts.push(studentPart);
+      if (codePart) parts.push(codePart);
+      if (titlePart) parts.push(titlePart);
+      if (!codePart && !titlePart) parts.push('Material');
+      parts.push(typeSuffix);
+      return (isTest ? '[TEST]_' : '') + parts.join('_');
     }
 
     function msGetFooterSyllabusLabel() {
@@ -5990,17 +6026,29 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       const body = String(src || '').replace(/\\meta\{[^}]*\}/g, '').trim();
       const tokenRegex = /\\(?:pagebreak|newpage)\b|\\section\{([^}]+)\}(?:\[(\d+)\])?|\\begin\{(concept|formula|example|examtip|table|mcq|question)\}(?:\[(\d+)\])?([\s\S]*?)\\end\{\3\}/g;
       let studentHtml = '';
+      let pendingSectionBar = '';
+      const appendBlock = (blockHtml) => {
+        if (!blockHtml) return;
+        if (pendingSectionBar) {
+          studentHtml += `<div class="section-lead-group">${pendingSectionBar}${blockHtml}</div>`;
+          pendingSectionBar = '';
+        } else {
+          studentHtml += blockHtml;
+        }
+      };
       let match;
 
       while ((match = tokenRegex.exec(body)) !== null) {
         if (match[0] === '\\pagebreak' || match[0] === '\\newpage') {
+          if (pendingSectionBar) { studentHtml += pendingSectionBar; pendingSectionBar = ''; }
           studentHtml += '<div class="page-break-before"></div>';
           continue;
         }
         if (match[1]) {
+          if (pendingSectionBar) { studentHtml += pendingSectionBar; pendingSectionBar = ''; }
           const secTitle = match[1].trim();
           const secMarks = match[2];
-          studentHtml += `<div class="exam-section-bar"><div class="exam-section-title">${escapeHtml(secTitle)}</div>${secMarks ? `<div class="exam-section-marks">[${secMarks} ${Number(secMarks) === 1 ? 'Mark' : 'Marks'}]</div>` : ''}</div>`;
+          pendingSectionBar = `<div class="exam-section-bar"><div class="exam-section-title">${escapeHtml(secTitle)}</div>${secMarks ? `<div class="exam-section-marks">[${secMarks} ${Number(secMarks) === 1 ? 'Mark' : 'Marks'}]</div>` : ''}</div>`;
           continue;
         }
 
@@ -6015,20 +6063,20 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         }
 
         if (env === 'concept') {
-          studentHtml += `<div class="note-box note-concept"><div class="note-box-title"><span class="note-tag">CONCEPT</span> ${escapeHtml(envTitle || 'Key Concept')}</div><div>${msFormatInlineText(inner)}</div></div>`;
+          appendBlock(`<div class="note-box note-concept"><div class="note-box-title"><span class="note-tag">CONCEPT</span> ${escapeHtml(envTitle || 'Key Concept')}</div><div>${msFormatInlineText(inner)}</div></div>`);
         } else if (env === 'formula') {
-          studentHtml += `<div class="note-box note-formula"><div class="note-box-title"><span class="note-tag">FORMULA</span> ${escapeHtml(envTitle || 'Key Formula')}</div><div>${msFormatInlineText(inner)}</div></div>`;
+          appendBlock(`<div class="note-box note-formula"><div class="note-box-title"><span class="note-tag">FORMULA</span> ${escapeHtml(envTitle || 'Key Formula')}</div><div>${msFormatInlineText(inner)}</div></div>`);
         } else if (env === 'examtip') {
           if (msState.mode === 'notes') {
-            studentHtml += `<div class="note-box note-examtip"><div class="note-box-title"><span class="note-tag">EXAM TIP</span> Examiner Guidance</div><div>${msFormatInlineText(inner)}</div></div>`;
+            appendBlock(`<div class="note-box note-examtip"><div class="note-box-title"><span class="note-tag">EXAM TIP</span> Examiner Guidance</div><div>${msFormatInlineText(inner)}</div></div>`);
           }
         } else if (env === 'example') {
           const parts = inner.split(/\\solution\b/);
           const qText = (parts[0] || '').trim();
           const solText = (parts[1] || '').trim();
-          studentHtml += `<div class="note-box note-example"><div class="note-box-title"><span class="note-tag">EXAMPLE</span> ${escapeHtml(envTitle || 'Worked Example')}</div><div>${msFormatInlineText(qText)}</div>${solText ? `<div class="example-solution"><div class="example-solution-label">Solution</div>${msFormatInlineText(solText)}</div>` : ''}</div>`;
+          appendBlock(`<div class="note-box note-example"><div class="note-box-title"><span class="note-tag">EXAMPLE</span> ${escapeHtml(envTitle || 'Worked Example')}</div><div>${msFormatInlineText(qText)}</div>${solText ? `<div class="example-solution"><div class="example-solution-label">Solution</div>${msFormatInlineText(solText)}</div>` : ''}</div>`);
         } else if (env === 'table') {
-          studentHtml += `<div class="exam-table-wrap">${envTitle ? `<div class="exam-table-caption">${msFormatInlineText(envTitle).replace(/^<p>|<\/p>$/g, '')}</div>` : ''}${msParsePipeTable(inner)}</div>`;
+          appendBlock(`<div class="exam-table-wrap">${envTitle ? `<div class="exam-table-caption">${msFormatInlineText(envTitle).replace(/^<p>|<\/p>$/g, '')}</div>` : ''}${msParsePipeTable(inner)}</div>`);
         } else if (env === 'mcq') {
           qCounter += 1;
           const pts = envMarks || 1;
@@ -6052,7 +6100,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
           const stem = choicePos.length > 0 ? withoutMs.slice(0, choicePos[0][0]).trim() : withoutMs;
           const isLong = choices.some((c) => c.length > 42);
           const letters = ['A', 'B', 'C', 'D', 'E'];
-          studentHtml += `<div class="question-block mcq-block"><div class="q-header-row"><div class="q-num">${qCounter}.</div><div class="q-body">${msFormatInlineText(stem)}</div><div class="q-mark-tag">[${pts}]</div></div><div class="mcq-grid ${isLong ? 'single-col' : ''}">${choices.map((c, idx) => `<div class="mcq-choice"><span class="mcq-letter">${letters[idx] || idx + 1}.</span><span>${msFormatInlineText(c).replace(/^<p>|<\/p>$/g, '')}</span></div>`).join('')}</div></div>`;
+          appendBlock(`<div class="question-block mcq-block"><div class="q-header-row"><div class="q-num">${qCounter}.</div><div class="q-body">${msFormatInlineText(stem)}</div><div class="q-mark-tag">[${pts}]</div></div><div class="mcq-grid ${isLong ? 'single-col' : ''}">${choices.map((c, idx) => `<div class="mcq-choice"><span class="mcq-letter">${letters[idx] || idx + 1}.</span><span>${msFormatInlineText(c).replace(/^<p>|<\/p>$/g, '')}</span></div>`).join('')}</div></div>`);
           if (msText) markSchemeItems.push({ label: `Q${qCounter}`, marks: pts, body: msText });
         } else if (env === 'question') {
           qCounter += 1;
@@ -6092,7 +6140,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
               partsHtml += `<div class="subpart-block"><div class="subpart-row"><div class="subpart-letter">(${letter})</div><div class="q-body">${msFormatInlineText(pBody)}${spaceHtml}</div><div class="q-mark-tag">[${pMarks}]</div></div></div>`;
               if (pMs) markSchemeItems.push({ label: `Q${currentQ}(${letter})`, marks: pMarks, body: pMs });
             }
-            studentHtml += `<div class="question-block"><div class="q-header-row"><div class="q-num">${currentQ}.</div><div class="q-body">${msFormatInlineText(stemRaw)}</div></div>${partsHtml}</div>`;
+            appendBlock(`<div class="question-block"><div class="q-header-row"><div class="q-num">${currentQ}.</div><div class="q-body">${msFormatInlineText(stemRaw)}</div></div>${partsHtml}</div>`);
           } else {
             const pts = envMarks || 2;
             detectedMarks += pts;
@@ -6111,11 +6159,12 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
               spaceHtml += `<div class="answer-box" style="height:${mm}mm"></div>`;
               return '';
             });
-            studentHtml += `<div class="question-block mcq-block"><div class="q-header-row"><div class="q-num">${currentQ}.</div><div class="q-body">${msFormatInlineText(qBody)}${spaceHtml}</div><div class="q-mark-tag">[${pts}]</div></div></div>`;
+            appendBlock(`<div class="question-block mcq-block"><div class="q-header-row"><div class="q-num">${currentQ}.</div><div class="q-body">${msFormatInlineText(qBody)}${spaceHtml}</div><div class="q-mark-tag">[${pts}]</div></div></div>`);
             if (qMs) markSchemeItems.push({ label: `Q${currentQ}`, marks: pts, body: qMs });
           }
         }
       }
+      if (pendingSectionBar) { studentHtml += pendingSectionBar; pendingSectionBar = ''; }
       return { studentHtml, markSchemeItems, detectedMarks, qCounter, errors };
     }
 
@@ -6272,35 +6321,42 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         .saveMaterialStudioTexToDrive({ filename: msGetFilename(), content: headerComment + msState.latex });
     }
 
-    async function msSavePdfToDrive() {
-      const btn = document.getElementById('ms-btn-save-pdf');
+    /**
+     * Generates a multi-page A4 jsPDF instance from #ms-a4-preview with:
+     *   - DOM .exam-footer hidden during capture (prevents static "Page 1" on last page)
+     *   - 18mm bottom margin reserved for crisp native jsPDF footer on EVERY page
+     *   - Atomic section-lead-group + question-block + table page-break protection
+     */
+    async function msBuildPdfWithFooters() {
       const previewEl = document.getElementById('ms-a4-preview');
-      if (!previewEl) return;
+      if (!previewEl) throw new Error('Material preview not found.');
       if (typeof window.html2pdf !== 'function') {
-        showToast('PDF engine is still loading — please wait a second and try again.', true);
-        return;
+        throw new Error('PDF engine is still loading — please wait a second and try again.');
       }
 
-      btn.disabled = true;
-      btn.textContent = 'Rendering PDF...';
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
+      window._msRerenderMath();
 
       const prevShadow = previewEl.style.boxShadow;
       const prevBorder = previewEl.style.border;
       const prevMargin = previewEl.style.margin;
+      const prevPadding = previewEl.style.padding;
+      const domFooters = Array.from(previewEl.querySelectorAll('.exam-footer'));
+      const prevFooterDisplays = domFooters.map((el) => el.style.display);
 
       try {
-        if (document.fonts && document.fonts.ready) {
-          await document.fonts.ready;
-        }
-        window._msRerenderMath();
-
         previewEl.style.boxShadow = 'none';
         previewEl.style.border = 'none';
         previewEl.style.margin = '0';
+        previewEl.style.padding = '0';
+        domFooters.forEach((el) => { el.style.display = 'none'; });
 
+        const smartName = msGetFilename();
         const opt = {
-          margin: [10, 10, 12, 10],
-          filename: msGetFilename() + '.pdf',
+          margin: [12, 12, 18, 12],
+          filename: smartName + '.pdf',
           image: { type: 'jpeg', quality: 0.96 },
           html2canvas: {
             scale: 2,
@@ -6312,17 +6368,66 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
           pagebreak: {
             mode: ['css', 'legacy'],
             before: '.page-break-before',
-            avoid: ['.question-block', '.subpart-block', '.note-box', '.ms-card', '.exam-table-wrap']
+            avoid: ['.section-lead-group', '.question-block', '.subpart-block', '.note-box', '.ms-card', '.exam-table-wrap']
           }
         };
 
-        const dataUri = await window.html2pdf().set(opt).from(previewEl).outputPdf('datauristring');
-        const base64 = String(dataUri || '').split(',')[1] || '';
-        if (!base64) throw new Error('Failed to encode PDF data.');
+        const pdf = await window.html2pdf().set(opt).from(previewEl).toPdf().get('pdf');
 
+        // Stamp crisp native jsPDF footer on every page
+        const totalPages = pdf.internal.getNumberOfPages();
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        const leftLabel = msGetFooterSyllabusLabel();
+
+        for (let i = 1; i <= totalPages; i++) {
+          pdf.setPage(i);
+          pdf.setDrawColor(180, 184, 192);
+          pdf.setLineWidth(0.25);
+          pdf.line(12, pageHeight - 13, pageWidth - 12, pageHeight - 13);
+          pdf.setFont('helvetica', 'normal');
+          pdf.setFontSize(8);
+          pdf.setTextColor(75, 85, 99);
+          pdf.text(leftLabel, 12, pageHeight - 8.5);
+          pdf.text(`Page ${i} of ${totalPages}`, pageWidth - 12, pageHeight - 8.5, { align: 'right' });
+        }
+
+        return { pdf, smartName };
+      } finally {
         previewEl.style.boxShadow = prevShadow;
         previewEl.style.border = prevBorder;
         previewEl.style.margin = prevMargin;
+        previewEl.style.padding = prevPadding;
+        domFooters.forEach((el, idx) => { el.style.display = prevFooterDisplays[idx]; });
+      }
+    }
+
+    async function msDownloadPdf() {
+      const btn = document.getElementById('ms-btn-dl-pdf');
+      btn.disabled = true;
+      btn.textContent = 'Building PDF...';
+      try {
+        const { pdf, smartName } = await msBuildPdfWithFooters();
+        pdf.save(smartName + '.pdf');
+        showToast(`Downloaded ${smartName}.pdf`);
+      } catch (err) {
+        showToast((err && err.message) || 'PDF download failed.', true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Download PDF';
+      }
+    }
+
+    async function msSavePdfToDrive() {
+      const btn = document.getElementById('ms-btn-save-pdf');
+      btn.disabled = true;
+      btn.textContent = 'Rendering PDF...';
+
+      try {
+        const { pdf } = await msBuildPdfWithFooters();
+        const dataUri = pdf.output('datauristring');
+        const base64 = String(dataUri || '').split(',')[1] || '';
+        if (!base64) throw new Error('Failed to encode PDF data.');
 
         btn.textContent = 'Saving to Drive...';
         const activeSyl = msGetActiveSyllabus();
@@ -6360,9 +6465,6 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
             view: msState.view || 'student'
           });
       } catch (err) {
-        previewEl.style.boxShadow = prevShadow;
-        previewEl.style.border = prevBorder;
-        previewEl.style.margin = prevMargin;
         btn.disabled = false;
         btn.textContent = 'Save PDF to Drive';
         showToast((err && err.message) || 'PDF rendering failed.', true);
@@ -6370,15 +6472,56 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
     }
 
     function msPrintPdf() {
-      const originalTitle = document.title;
-      const suffix = msState.view === 'markscheme' ? '_MS' : msState.view === 'student' ? '_QP' : '_FULL';
-      document.title = `${msGetFilename()}${suffix}`;
-      document.body.classList.add('ms-printing');
-      window.print();
-      setTimeout(() => {
-        document.body.classList.remove('ms-printing');
-        document.title = originalTitle;
-      }, 600);
+      const previewEl = document.getElementById('ms-a4-preview');
+      if (!previewEl) return;
+      const smartTitle = msGetFilename();
+
+      // Open a clean top-level print window so Chrome uses <title> as the exact PDF filename
+      // and excludes the iframe chrome & Test Mode banner completely.
+      const printWin = window.open('', '_blank', 'width=900,height=1050');
+      if (!printWin) {
+        // Fallback if browser blocks popups
+        const originalTitle = document.title;
+        document.title = smartTitle;
+        document.body.classList.add('ms-printing');
+        window.print();
+        setTimeout(() => {
+          document.body.classList.remove('ms-printing');
+          document.title = originalTitle;
+        }, 600);
+        return;
+      }
+
+      const mainStyles = Array.from(document.querySelectorAll('style')).map((s) => s.textContent || '').join('\n');
+      const duplexCls = msState.duplex ? 'ms-duplex-enabled' : '';
+      const docHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>${escapeHtml(smartTitle)}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <style>
+    ${mainStyles}
+    body { display: block !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
+    #ms-a4-preview.ms-a4-sheet { box-shadow: none !important; border: none !important; padding: 0 !important; max-width: none !important; min-height: auto !important; margin: 0 !important; }
+    #ms-a4-preview .exam-footer { display: none !important; }
+    #ms-a4-preview .page-break-before { page-break-before: always !important; break-before: page !important; border-top: none !important; margin-top: 0 !important; padding-top: 0 !important; }
+    body.ms-duplex-enabled #ms-a4-preview .duplex-blank-page { display: flex !important; page-break-before: always !important; break-before: page !important; height: 250mm; align-items: center; justify-content: center; color: #9ca3af; font-family: Arial, sans-serif; font-size: 8.5pt; letter-spacing: 0.08em; text-transform: uppercase; }
+  </style>
+</head>
+<body class="ms-printing ${duplexCls}">
+  <div id="ms-a4-preview" class="ms-a4-sheet">${previewEl.innerHTML}</div>
+  <script>
+    window.addEventListener('load', function() {
+      var trigger = function() { setTimeout(function() { window.focus(); window.print(); }, 250); };
+      if (document.fonts && document.fonts.ready) { document.fonts.ready.then(trigger); } else { trigger(); }
+    });
+  <\/script>
+</body>
+</html>`;
+      printWin.document.open();
+      printWin.document.write(docHtml);
+      printWin.document.close();
     }
 
     /* ==================== MATERIAL STUDIO: MATERIALS DIRECTORY ==================== */

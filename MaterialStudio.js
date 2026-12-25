@@ -365,21 +365,30 @@ function saveMaterialToDrive(payload) {
 
   const studentNameRaw = String(payload.studentName || '').trim();
   const topicCode = String(payload.syllabusCode || '').trim();
-  const topicTitle = String(payload.topic || '').trim();
+  const topicTitleRaw = String(payload.topic || '').trim();
   const mode = String(payload.mode || 'combined').toLowerCase();
   const view = String(payload.view || 'student').toLowerCase();
 
   let typeLabel = mode === 'notes' ? 'Notes' : (mode === 'worksheet' ? 'Worksheet' : 'Combined');
-  if (view === 'markscheme') typeLabel += '_MS';
-  else if (view === 'full' && mode !== 'notes') typeLabel += '_Full';
+  if (view === 'markscheme') typeLabel = 'MarkScheme';
+  else if (view === 'full' && mode === 'worksheet') typeLabel = 'Worksheet_MS';
 
-  const topicPart = sanitizeMaterialSlug_(topicCode || topicTitle || 'Material', 40) || 'Material';
+  // Build clean TopicCode + TopicTitle without duplicating leading code
+  let cleanTitle = topicTitleRaw;
+  if (topicCode && cleanTitle) {
+    const codeEsc = topicCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    cleanTitle = cleanTitle.replace(new RegExp('^' + codeEsc + '\\s*[—–:\\-]?\\s*', 'i'), '').trim();
+  }
+  const codePart = sanitizeMaterialSlug_(topicCode, 20);
+  const titlePart = sanitizeMaterialSlug_(cleanTitle, 40);
   const studentPart = sanitizeMaterialSlug_(studentNameRaw, 32);
   const isTestMode = getTestMode_();
 
   const nameParts = [dateStr];
   if (studentPart) nameParts.push(studentPart);
-  nameParts.push(topicPart);
+  if (codePart) nameParts.push(codePart);
+  if (titlePart) nameParts.push(titlePart);
+  if (!codePart && !titlePart) nameParts.push('Material');
   nameParts.push(typeLabel);
 
   const fileName = (isTestMode ? '[TEST]_' : '') + nameParts.join('_') + '.pdf';
@@ -410,7 +419,7 @@ function saveMaterialToDrive(payload) {
     'Date: ' + dateStr,
     'Curriculum: ' + route.curriculumLabel,
     'Type: ' + typeLabel,
-    'Topic: ' + (topicTitle || topicCode || 'N/A')
+    'Topic: ' + (topicTitleRaw || topicCode || 'N/A')
   ].join(' | ');
   file.setDescription(description);
 
@@ -429,7 +438,7 @@ function saveMaterialToDrive(payload) {
     type: mode === 'notes' ? 'Notes' : (mode === 'worksheet' ? 'Worksheets & MS' : 'Combined'),
     date: dateStr,
     student: studentNameRaw || 'General',
-    topic: topicTitle || topicCode || file.getName(),
+    topic: topicTitleRaw || topicCode || file.getName(),
     description: description,
     lastUpdated: Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm'),
     isTest: isTestMode
