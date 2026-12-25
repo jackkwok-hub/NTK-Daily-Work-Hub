@@ -586,6 +586,131 @@
     #ms-a4-preview .katex { font-size: 1.02em; }
     #ms-a4-preview .katex-display { margin: 6px 0 !important; overflow-x: auto; overflow-y: hidden; }
 
+    /* ==================== GLOBAL TEST MODE, TAB BADGES & CC PICKER ==================== */
+    .test-mode-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 20px;
+      background: #FEF3C7;
+      border-bottom: 2px solid #F59E0B;
+      color: #92400E;
+      font-size: 13px;
+      font-weight: 600;
+      flex-wrap: wrap;
+    }
+    .test-mode-banner.active { display: flex; }
+    .sidebar-test-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid #3F3F46;
+      background: #27272A;
+      color: #E4E4E7;
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      text-align: left;
+    }
+    .sidebar-test-btn:hover { background: #3F3F46; }
+    .sidebar-test-btn.on {
+      background: #B45309;
+      border-color: #F59E0B;
+      color: #FFFBEB;
+    }
+    .sidebar.collapsed .sidebar-test-btn .nav-label,
+    .sidebar.collapsed .tab-num-badge { display: none; }
+    .tab-num-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #D4D4D8;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+    .nav-item.active .tab-num-badge {
+      background: rgba(0, 0, 0, 0.22);
+      color: #fff;
+    }
+    .badge-test-sent { background: #FEF3C7; color: #92400E; border: 1px solid #F59E0B; }
+
+    .cc-picker-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-height: 40px;
+    }
+    .cc-chips { display: flex; flex-wrap: wrap; gap: 5px; flex: 1; min-width: 140px; }
+    .cc-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--ntk-red-soft);
+      border: 1px solid var(--ntk-red-border);
+      color: var(--ntk-red-dark);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .cc-chip-x {
+      border: none;
+      background: transparent;
+      color: var(--ntk-red-dark);
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      padding: 0 1px;
+    }
+    .cc-chip-x:hover { color: #000; }
+    .cc-picker-group { margin-bottom: 12px; }
+    .cc-picker-group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      padding-bottom: 5px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 6px;
+    }
+    .cc-picker-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .cc-picker-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 12.5px;
+      background: #fff;
+    }
+    .cc-picker-item:hover { background: #F9FAFB; }
+    .cc-picker-item input { width: auto; margin: 0; }
+
     @page { size: A4 portrait; margin: 12mm 12mm 16mm 12mm; }
     @media print {
       body.ms-printing { display: block !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
@@ -605,45 +730,62 @@
       <div class="brand-text">
         <div class="brand-title">Daily Work Hub</div>
         <div class="brand-sub">NTK Academic Group</div>
-        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.23</div>
+        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.24</div>
       </div>
     </div>
-    <nav class="nav">
+    <nav class="nav" id="sidebarNav">
       <div class="nav-section">Tools</div>
       <button class="nav-item active" id="nav-emails" type="button" onclick="switchTool('emails')">
         <span>&#9993;</span>
         <span class="nav-label">Dropped Student Emails</span>
+        <span class="tab-num-badge">01</span>
       </button>
       <button class="nav-item" id="nav-enrollment" type="button" onclick="switchTool('enrollment')">
         <span>&#128202;</span>
         <span class="nav-label">Course Enrollment Analysis</span>
+        <span class="tab-num-badge">02</span>
       </button>
       <button class="nav-item" id="nav-comments" type="button" onclick="switchTool('comments')">
         <span>&#128172;</span>
         <span class="nav-label">Combine Teacher Comments</span>
+        <span class="tab-num-badge">03</span>
       </button>
       <button class="nav-item" id="nav-tracker" type="button" onclick="switchTool('tracker')">
         <span>&#128221;</span>
         <span class="nav-label">Teacher Remarks</span>
+        <span class="tab-num-badge">04</span>
       </button>
       <button class="nav-item" id="nav-dispatcher" type="button" onclick="switchTool('dispatcher')">
         <span>&#128640;</span>
         <span class="nav-label">Report Dispatcher</span>
+        <span class="tab-num-badge">05</span>
       </button>
       <button class="nav-item" id="nav-feedback" type="button" onclick="switchTool('feedback')">
         <span>&#128203;</span>
         <span class="nav-label">Course Feedback</span>
+        <span class="tab-num-badge">06</span>
       </button>
       <button class="nav-item" id="nav-vault" type="button" onclick="switchTool('vault')">
         <span>&#128273;</span>
         <span class="nav-label">Quick Links &amp; Vault</span>
+        <span class="tab-num-badge">07</span>
       </button>
       <button class="nav-item" id="nav-materials" type="button" onclick="switchTool('materials')">
         <span>&#128196;</span>
         <span class="nav-label">Material Studio</span>
+        <span class="tab-num-badge">08</span>
       </button>
     </nav>
     <div class="sidebar-footer">
+      <button class="sidebar-test-btn" id="sidebarTestToggle" type="button" onclick="toggleTestModeUi(!hubState.testMode)" title="Toggle Global Test Mode">
+        <span>&#129514; <span class="nav-label">Test Mode</span></span>
+        <span class="nav-label" id="sidebarTestStateText" style="font-size:11px; opacity:0.9;">OFF</span>
+      </button>
+      <button class="nav-item" id="nav-settings" type="button" onclick="switchTool('settings')">
+        <span>&#9881;</span>
+        <span class="nav-label">Settings &amp; Directory</span>
+        <span class="tab-num-badge">00</span>
+      </button>
       <button class="nav-item" type="button" onclick="toggleSidebar()">
         <span>&#9776;</span>
         <span class="nav-label">Collapse Menu</span>
@@ -652,6 +794,10 @@
   </aside>
 
   <div class="main">
+    <div class="test-mode-banner" id="globalTestBanner">
+      <div>&#9888; <strong>TEST MODE ACTIVE:</strong> All outgoing emails redirect to <u>jack.kwok@ntk.edu.hk</u> with <code>[TEST]</code> subject, real teacher sheet sharing is blocked, and production Sent statuses will not be modified.</div>
+      <button class="btn btn-sm" type="button" onclick="toggleTestModeUi(false)" style="border-color:#D97706; color:#92400E;">Turn OFF Test Mode</button>
+    </div>
     <!-- ==================== TAB 1: DROPPED STUDENT EMAILS ==================== -->
     <div class="view-panel active" id="view-emails">
       <header class="topbar">
@@ -677,8 +823,12 @@
             </div>
             <div class="card-body">
               <div class="field">
-                <label for="ccInput">CC List</label>
-                <input id="ccInput" type="text" oninput="renderPreview()" />
+                <label>CC List</label>
+                <input id="ccInput" type="hidden" />
+                <div class="cc-picker-box" id="ccPicker_ccInput">
+                  <div class="cc-chips" id="ccChips_ccInput"></div>
+                  <button class="btn btn-soft btn-sm" type="button" onclick="openCcPickerModal('ccInput')">+ Pick CC</button>
+                </div>
               </div>
               <div class="field">
                 <label for="subjectInput">
@@ -1328,8 +1478,12 @@
             </div>
             <div class="card-body">
               <div class="field">
-                <label for="rdCcInput">CC List</label>
-                <input id="rdCcInput" type="text" />
+                <label>CC List</label>
+                <input id="rdCcInput" type="hidden" />
+                <div class="cc-picker-box" id="ccPicker_rdCcInput">
+                  <div class="cc-chips" id="ccChips_rdCcInput"></div>
+                  <button class="btn btn-soft btn-sm" type="button" onclick="openCcPickerModal('rdCcInput')">+ Pick CC</button>
+                </div>
               </div>
               <div class="field">
                 <label for="rdSubjectInput">Subject Prefix</label>
@@ -1467,8 +1621,12 @@
             </div>
             <div class="card-body">
               <div class="field">
-                <label for="cfCcInput">CC List</label>
-                <input id="cfCcInput" type="text" />
+                <label>CC List</label>
+                <input id="cfCcInput" type="hidden" />
+                <div class="cc-picker-box" id="ccPicker_cfCcInput">
+                  <div class="cc-chips" id="ccChips_cfCcInput"></div>
+                  <button class="btn btn-soft btn-sm" type="button" onclick="openCcPickerModal('cfCcInput')">+ Pick CC</button>
+                </div>
               </div>
               <div class="date-row">
                 <div class="field">
@@ -1725,6 +1883,161 @@
       </div>
     </div>
 
+    <!-- ==================== TAB 00: SETTINGS & DIRECTORY ==================== -->
+    <div class="view-panel" id="view-settings">
+      <header class="topbar">
+        <div class="page-title">
+          <h1>Settings, Staff Directory &amp; Tab Manager <span style="font-size:12px; color:#6B7280; font-weight:600;">(Tab 00)</span></h1>
+          <p>Manage Global Test Mode, centralized staff emails/sheet links, and custom sidebar tab names &amp; order.</p>
+        </div>
+      </header>
+
+      <div class="content">
+        <!-- Card 1: Global Test Mode -->
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">1. Global Test Mode</h2>
+            <button class="btn btn-sm" id="settingsTestToggleBtn" type="button" onclick="toggleTestModeUi(!hubState.testMode)">Enable Test Mode</button>
+          </div>
+          <div class="card-body" style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+            <div style="font-size:13.5px; line-height:1.6; max-width:740px;">
+              When <strong>Test Mode</strong> is ON:
+              <ul style="margin:6px 0 0 18px; padding:0;">
+                <li>All outgoing emails (Tabs 01, 05, 06) redirect <strong>To &amp; CC</strong> exclusively to <code>jack.kwok@ntk.edu.hk</code>, prefix subjects with <code>[TEST]</code>, and display the original intended recipients at the top of the email body.</li>
+                <li>Shared Google Sheets will <strong>not</strong> add real teachers as editors.</li>
+                <li>Production <em>Sent</em> logs are untouched — test runs show a temporary amber <code>Test Sent</code> badge for this session only.</li>
+              </ul>
+            </div>
+            <div id="settingsTestStatusPill" class="badge badge-sent" style="font-size:13px; padding:6px 14px;">LIVE MODE</div>
+          </div>
+        </section>
+
+        <!-- Card 2: Centralized Staff Directory -->
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">2. Centralized Staff Directory (<span id="staffTotalCount">0</span>)</h2>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" type="button" onclick="openStaffModal(null)">+ Add Staff</button>
+              <button class="btn btn-sm" type="button" onclick="resetStaffDirectoryUi()">Reset Defaults</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="toolbar">
+              <div class="tabs">
+                <button class="tab active" data-sgrp="ALL" onclick="setStaffGroupFilter('ALL', this)">All</button>
+                <button class="tab" data-sgrp="Teachers" onclick="setStaffGroupFilter('Teachers', this)">Teachers</button>
+                <button class="tab" data-sgrp="ES Team" onclick="setStaffGroupFilter('ES Team', this)">ES Team</button>
+                <button class="tab" data-sgrp="Accounts / Other" onclick="setStaffGroupFilter('Accounts / Other', this)">Accounts / Other</button>
+              </div>
+              <input class="search-input" id="staffSearchInput" type="text" placeholder="Search name or email..." oninput="renderStaffDirectoryTable()" />
+            </div>
+            <div class="table-wrap" style="max-height:400px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Full Name</th>
+                    <th>Email</th>
+                    <th style="width:130px;">Group</th>
+                    <th style="width:130px;">Dropped Sheet</th>
+                    <th style="width:110px; text-align:center;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="staffDirTbody">
+                  <tr><td colspan="5" style="text-align:center; padding:20px; color:#6B7280;">Loading Staff Directory...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Card 3: Sidebar Tab Names & Reordering -->
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">3. Sidebar Tab Names &amp; Order</h2>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" id="saveTabPrefsBtn" type="button" onclick="saveTabPrefsUi()">Save Tab Layout</button>
+              <button class="btn btn-sm" type="button" onclick="resetTabPrefsUi()">Reset Defaults</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <p style="margin-top:0; font-size:12.5px; color:#6B7280;">
+              Rename display labels or reorder tabs in the sidebar. Permanent tab numbers (<code>01</code>–<code>08</code>, Settings <code>00</code>) always stay visible so tabs remain unambiguous.
+            </p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:76px;">Tab #</th>
+                    <th style="width:90px;">Order</th>
+                    <th>Custom Display Label</th>
+                  </tr>
+                </thead>
+                <tbody id="tabPrefsTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div> <!-- end .main -->
+
+  <!-- CC Picker Modal (Shared across Tab 01, Tab 05, Tab 06) -->
+  <div class="modal-backdrop" id="ccPickerModal">
+    <div class="modal" style="max-width:640px;">
+      <div class="modal-head">Select CC Recipients</div>
+      <div class="modal-body" style="max-height:70vh; overflow-y:auto;">
+        <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+          <input id="ccModalSearch" type="text" placeholder="Filter staff by name or email..." oninput="renderCcPickerModalList()" style="flex:1; min-width:180px; padding:7px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
+          <input id="ccModalCustomInput" type="email" placeholder="Add custom email..." style="flex:1; min-width:180px; padding:7px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
+          <button class="btn btn-soft btn-sm" type="button" onclick="ccModalAddCustomEmail()">+ Add</button>
+        </div>
+        <div id="ccModalList"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" type="button" onclick="closeCcPickerModal()">Cancel</button>
+        <button class="btn btn-primary" type="button" onclick="applyCcPickerModal()">Apply CC List</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Staff Add/Edit Modal -->
+  <div class="modal-backdrop" id="staffMemberModal">
+    <div class="modal">
+      <div class="modal-head" id="staffModalTitle">Add Staff Member</div>
+      <div class="modal-body">
+        <input type="hidden" id="smId" />
+        <div class="field">
+          <label for="smFullName">Full Name</label>
+          <input id="smFullName" type="text" placeholder="e.g. Vincent Wong" />
+        </div>
+        <div class="field">
+          <label for="smFirstName">First Name (used in greetings)</label>
+          <input id="smFirstName" type="text" placeholder="Auto-filled from Full Name if blank" />
+        </div>
+        <div class="field">
+          <label for="smEmail">Email Address</label>
+          <input id="smEmail" type="email" placeholder="e.g. vincent.wong@ntk.edu.hk" />
+        </div>
+        <div class="field">
+          <label for="smGroup">Group</label>
+          <select id="smGroup">
+            <option value="Teachers">Teachers</option>
+            <option value="ES Team">ES Team</option>
+            <option value="Accounts / Other">Accounts / Other</option>
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="smLink">Dropped Student Sheet Link (Teachers only, optional)</label>
+          <input id="smLink" type="url" placeholder="https://docs.google.com/spreadsheets/d/..." />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" type="button" onclick="closeStaffModal()">Cancel</button>
+        <button class="btn btn-primary" id="smSaveBtn" type="button" onclick="submitStaffModalUi()">Save Staff</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Material Studio Syllabus Manager Modal -->
   <div class="modal-backdrop" id="msSyllabusModal">
     <div class="modal" style="max-width:680px;">
@@ -1878,7 +2191,6 @@
       </div>
     </div>
   </div>
-  </div>
 
   <!-- ES Quick-Log Modal -->
   <div class="modal-backdrop" id="esLogModal">
@@ -1957,6 +2269,7 @@
     let state = {
       teachers: [],
       statusByMonth: {},
+      testSentMap: {},
       selectedEmails: new Set(),
       filter: 'all'
     };
@@ -1982,6 +2295,7 @@
           document.getElementById('reportMonthSelect').value = cfg.reportMonth || '2026 Nov';
           document.getElementById('deadlineDateInput').value = cfg.deadlineIso || '2026-12-07';
           document.getElementById('ccInput').value = cfg.ccList || '';
+          if (typeof renderCcPicker === 'function') renderCcPicker('ccInput');
           document.getElementById('subjectInput').value = cfg.subjectTemplate || 'Dropped students in {Month}';
           document.getElementById('templateInput').value = cfg.bodyTemplate || '';
           populatePreviewSelect();
@@ -2149,14 +2463,17 @@
         const key = (t.email || '').toLowerCase();
         const checked = key && state.selectedEmails.has(key) ? 'checked' : '';
         const sent = isSent(t.email);
+        const testStatus = state.testSentMap[getCurrentMonth() + '|' + key] || '';
+        const statusLabel = testStatus || getTeacherStatus(t.email) || 'Pending';
+        const statusCls = testStatus ? 'badge-test-sent' : (sent ? 'badge-sent' : 'badge-pending');
         const safeLink = (t.link || '').replace(/'/g, "\\'");
         const safeName = (t.name || '').replace(/'/g, "\\'");
         return `
           <tr>
             <td><input type="checkbox" ${checked} ${key ? '' : 'disabled'} onchange="toggleRow('${key}', this.checked)" /></td>
-            <td><div style="font-weight:600;">${escapeHtml(t.name)}</div><div style="font-size:12px; color:#6B7280;">${escapeHtml(t.email || '(No email)')}</div></td>
+            <td><div style="font-weight:600;">${escapeHtml(t.fullName || t.name)}</div><div style="font-size:12px; color:#6B7280;">${escapeHtml(t.email || '(No email)')}</div></td>
             <td><a href="${escapeHtml(t.link)}" target="_blank" rel="noopener" style="color:#A60B2B; font-weight:600;">Open Sheet &#8599;</a></td>
-            <td><span class="badge ${sent ? 'badge-sent' : 'badge-pending'}">${escapeHtml(getTeacherStatus(t.email) || 'Pending')}</span></td>
+            <td><span class="badge ${statusCls}">${escapeHtml(statusLabel)}</span></td>
             <td style="text-align:center;"><button class="btn-icon-danger" type="button" onclick="confirmRemoveTeacher('${key}', '${safeName}', '${safeLink}')">&times;</button></td>
           </tr>`;
       }).join('');
@@ -2197,6 +2514,7 @@
         .withSuccessHandler((res) => {
           btn.disabled = false; btn.textContent = 'Add Teacher'; closeAddTeacherModal();
           state.teachers = res.teachers || [];
+          if (res.staff && typeof hubState !== 'undefined') { hubState.staff = res.staff; renderStaffDirectoryTable(); }
           if (email) state.selectedEmails.add(email.toLowerCase());
           populatePreviewSelect(); renderTable(); renderPreview(); renderCmTeacherTable(); if (typeof renderTrackerGrid === 'function') renderTrackerGrid();
           showToast(res.message || 'Teacher added.');
@@ -2210,6 +2528,7 @@
       google.script.run
         .withSuccessHandler((res) => {
           state.teachers = res.teachers || [];
+          if (res.staff && typeof hubState !== 'undefined') { hubState.staff = res.staff; renderStaffDirectoryTable(); }
           if (emailKey) state.selectedEmails.delete(emailKey);
           populatePreviewSelect(); renderTable(); renderPreview(); renderCmTeacherTable(); if (typeof renderTrackerGrid === 'function') renderTrackerGrid();
           showToast(res.message || 'Teacher removed.');
@@ -2248,7 +2567,11 @@
       const deadlineText = getFormattedDeadline();
       const subject = document.getElementById('subjectInput').value.replace(/{Month}/g, month).trim();
       const cc = document.getElementById('ccInput').value.trim();
+      const testBanner = (typeof hubState !== 'undefined' && hubState.testMode)
+        ? `<div style="background:#FEF3C7; border:1px solid #F59E0B; color:#92400E; padding:8px 10px; border-radius:8px; font-size:12.5px; margin-bottom:10px;"><strong>&#9888; TEST MODE ON:</strong> All ${count} email(s) will be redirected to <u>${escapeHtml(hubState.testEmail)}</u> with <code>[TEST]</code> prefix. Production Sent status will not change.</div>`
+        : '';
       document.getElementById('confirmBody').innerHTML = `
+        ${testBanner}
         <p style="margin-top:0;">Send dropped student emails to <strong>${count} selected teacher(s)</strong>?</p>
         <div style="background:#F9FAFB; padding:10px 12px; border-radius:8px; border:1px solid #E5E7EB; font-size:12.5px;">
           <div><strong>Subject:</strong> ${escapeHtml(subject)}</div>
@@ -2265,10 +2588,17 @@
       google.script.run
         .withSuccessHandler((res) => {
           btn.disabled = false; btn.textContent = 'Send Now'; closeConfirmModal();
-          state.statusByMonth = res.statusByMonth || state.statusByMonth;
-          (res.results || []).forEach((r) => { if (r.ok) state.selectedEmails.delete(r.email.toLowerCase()); });
+          if (res.isTest) {
+            const m = getCurrentMonth();
+            (res.results || []).forEach((r) => {
+              if (r.ok) state.testSentMap[m + '|' + r.email.toLowerCase()] = r.status;
+            });
+          } else {
+            state.statusByMonth = res.statusByMonth || state.statusByMonth;
+            (res.results || []).forEach((r) => { if (r.ok) state.selectedEmails.delete(r.email.toLowerCase()); });
+          }
           renderTable();
-          showToast(`Done! Sent: ${res.sentCount}, Skipped: ${res.skippedCount}.`);
+          showToast(`${res.isTest ? '[TEST MODE] ' : ''}Done! Sent: ${res.sentCount}, Skipped: ${res.skippedCount}.`);
         })
         .withFailureHandler((err) => { btn.disabled = false; btn.textContent = 'Send Now'; closeConfirmModal(); showToast(err.message || 'Error.', true); })
         .sendSelectedTeacherEmails({
@@ -3066,6 +3396,7 @@
           if (!res || !res.config) return;
           rdState.config = res.config;
           document.getElementById('rdCcInput').value = res.config.ccList || '';
+          if (typeof renderCcPicker === 'function') renderCcPicker('rdCcInput');
           onRdScenarioChanged();
           syncRdMonthsFromEnr();
         })
@@ -3231,7 +3562,7 @@
             <td>
               <div style="font-weight:600;">${escapeHtml(g.billName || g.studentName)}</div>
               <div style="font-size:11.5px; color:#6B7280;">${escapeHtml((g.students || []).join(', '))} • ${g.rowCount} lesson(s)</div>
-              ${sentStatus ? `<div style="font-size:11px; color:#047857; font-weight:600; margin-top:2px;">${escapeHtml(sentStatus)}</div>` : ''}
+              ${sentStatus ? `<div style="font-size:11px; color:${sentStatus.startsWith('Test') ? '#B45309' : '#047857'}; font-weight:600; margin-top:2px;">${escapeHtml(sentStatus)}</div>` : ''}
             </td>
             <td>
               <div style="font-size:12.5px; font-weight:600;">${escapeHtml((g.teachers || []).join(', '))}</div>
@@ -3303,7 +3634,10 @@
     function sendRdSelectedUi() {
       const selected = rdState.groups.filter((g) => rdState.selectedKeys.has(g.key));
       if (selected.length === 0) return;
-      if (!confirm(`Send ${selected.length} arrangement email(s) to the selected teachers?`)) return;
+      const modeNote = (typeof hubState !== 'undefined' && hubState.testMode)
+        ? `[TEST MODE ON — redirecting all emails to ${hubState.testEmail}]\n\n`
+        : '';
+      if (!confirm(`${modeNote}Send ${selected.length} arrangement email(s) to the selected teachers?`)) return;
 
       const bodyText = document.getElementById('rdBodyInput').value;
       const items = selected.map((g) => ({
@@ -3324,10 +3658,10 @@
           btn.disabled = false; btn.textContent = 'Send Selected Reports';
           (res.results || []).forEach((r) => {
             rdState.sentMap[r.key] = r.status;
-            if (r.ok) rdState.selectedKeys.delete(r.key);
+            if (r.ok && !res.isTest) rdState.selectedKeys.delete(r.key);
           });
           renderRdGroupsTable();
-          showToast(`Done! Sent: ${res.sentCount}, Skipped: ${res.skippedCount}.`);
+          showToast(`${res.isTest ? '[TEST MODE] ' : ''}Done! Sent: ${res.sentCount}, Skipped: ${res.skippedCount}.`);
         })
         .withFailureHandler((err) => {
           btn.disabled = false; btn.textContent = 'Send Selected Reports';
@@ -3351,6 +3685,7 @@
 
     let cfState = {
       sentLog: {},
+      testSentMap: {},
       groups: [],
       selectedKeys: new Set()
     };
@@ -3363,6 +3698,7 @@
           const cfg = res.config || {};
           cfState.sentLog = res.sentLog || {};
           document.getElementById('cfCcInput').value = cfg.ccList || '';
+          if (typeof renderCcPicker === 'function') renderCcPicker('cfCcInput');
           document.getElementById('cfLinkInput').value = cfg.feedbackLink || '';
           document.getElementById('cfDeadlineInput').value = cfg.deadlineIso || '2026-12-23';
           document.getElementById('cfSubjectInput').value = cfg.subjectTemplate || '';
@@ -3547,7 +3883,10 @@
       tbody.innerHTML = cfState.groups.map((g, idx) => {
         const checked = cfState.selectedKeys.has(g.key) ? 'checked' : '';
         const statusText = getCfSentStatus(g.key);
+        const testText = cfState.testSentMap[getCfSeasonRoundKey() + '|' + g.key] || '';
         const isSent = statusText.toLowerCase().startsWith('sent');
+        const badgeCls = testText ? 'badge-test-sent' : (isSent ? 'badge-sent' : 'badge-pending');
+        const badgeLabel = testText || statusText || 'Pending';
 
         return `
           <tr>
@@ -3560,7 +3899,7 @@
               <div style="font-size:12.5px; font-weight:600;">${escapeHtml(g.teacherDisplay)}</div>
               <div style="font-size:11.5px; color:${g.emails.length ? '#6B7280' : '#B91C1C'};">${g.emails.length ? escapeHtml(g.emails.join(', ')) : 'No matched email'}</div>
             </td>
-            <td><span class="badge ${isSent ? 'badge-sent' : 'badge-pending'}">${escapeHtml(statusText || 'Pending')}</span></td>
+            <td><span class="badge ${badgeCls}">${escapeHtml(badgeLabel)}</span></td>
             <td><button class="btn btn-sm" type="button" onclick="openCfPreview(${idx})">View</button></td>
           </tr>
         `;
@@ -3634,7 +3973,10 @@
       const selected = cfState.groups.filter((g) => cfState.selectedKeys.has(g.key));
       if (selected.length === 0) return;
       const srKey = getCfSeasonRoundKey();
-      if (!confirm(`Send ${selected.length} feedback request email(s) for "${srKey}"?`)) return;
+      const modeNote = (typeof hubState !== 'undefined' && hubState.testMode)
+        ? `[TEST MODE ON — redirecting all emails to ${hubState.testEmail}]\n\n`
+        : '';
+      if (!confirm(`${modeNote}Send ${selected.length} feedback request email(s) for "${srKey}"?`)) return;
 
       const items = selected.map((g) => ({
         key: g.key,
@@ -3651,12 +3993,18 @@
       google.script.run
         .withSuccessHandler((res) => {
           btn.disabled = false; btn.textContent = 'Send Feedback Requests';
-          cfState.sentLog = res.sentLog || cfState.sentLog;
-          (res.results || []).forEach((r) => {
-            if (r.ok) cfState.selectedKeys.delete(r.key);
-          });
+          if (res.isTest) {
+            (res.results || []).forEach((r) => {
+              if (r.ok) cfState.testSentMap[srKey + '|' + r.key] = r.status;
+            });
+          } else {
+            cfState.sentLog = res.sentLog || cfState.sentLog;
+            (res.results || []).forEach((r) => {
+              if (r.ok) cfState.selectedKeys.delete(r.key);
+            });
+          }
           renderCfGroupsTable();
-          showToast(`Done! Sent: ${res.sentCount}, Skipped: ${res.skippedCount}.`);
+          showToast(`${res.isTest ? '[TEST MODE] ' : ''}Done! Sent: ${res.sentCount}, Skipped: ${res.skippedCount}.`);
         })
         .withFailureHandler((err) => {
           btn.disabled = false; btn.textContent = 'Send Feedback Requests';
@@ -5255,6 +5603,439 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         document.body.classList.remove('ms-printing');
         document.title = originalTitle;
       }, 600);
+    }
+
+    /* ==================== TAB 00 LOGIC (HUB SETTINGS, TEST MODE, STAFF DIRECTORY & CC PICKER) ==================== */
+    let hubState = {
+      testMode: false,
+      testEmail: 'jack.kwok@ntk.edu.hk',
+      staff: [],
+      tabPrefs: [],
+      staffFilter: 'ALL',
+      ccTargetId: null,
+      ccSelectedSet: new Set()
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadHubSettingsUi();
+    });
+
+    function loadHubSettingsUi() {
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (!res || !res.ok) return;
+          hubState.testMode = Boolean(res.testMode);
+          hubState.testEmail = res.testEmail || 'jack.kwok@ntk.edu.hk';
+          hubState.staff = res.staff || [];
+          hubState.tabPrefs = res.tabPrefs || [];
+
+          applyTestModeUi();
+          renderSidebarNav();
+          renderStaffDirectoryTable();
+          renderSettingsTabsTable();
+          ['ccInput', 'rdCcInput', 'cfCcInput'].forEach((id) => renderCcPicker(id));
+        })
+        .withFailureHandler((err) => {
+          showToast((err && err.message) || 'Failed to load Hub Settings.', true);
+        })
+        .getHubSettings();
+    }
+
+    function applyTestModeUi() {
+      const on = hubState.testMode;
+      const banner = document.getElementById('globalTestBanner');
+      const sbBtn = document.getElementById('sidebarTestToggle');
+      const sbText = document.getElementById('sidebarTestStateText');
+      const stBtn = document.getElementById('settingsTestToggleBtn');
+      const stPill = document.getElementById('settingsTestStatusPill');
+
+      if (banner) banner.classList.toggle('active', on);
+      if (sbBtn) sbBtn.classList.toggle('on', on);
+      if (sbText) sbText.textContent = on ? 'ON' : 'OFF';
+      if (stBtn) {
+        stBtn.textContent = on ? 'Disable Test Mode (Go Live)' : 'Enable Test Mode';
+        stBtn.className = on ? 'btn btn-primary btn-sm' : 'btn btn-soft btn-sm';
+      }
+      if (stPill) {
+        stPill.textContent = on ? 'TEST MODE ON' : 'LIVE MODE';
+        stPill.className = 'badge ' + (on ? 'badge-test-sent' : 'badge-sent');
+      }
+    }
+
+    function toggleTestModeUi(nextVal) {
+      google.script.run
+        .withSuccessHandler((res) => {
+          hubState.testMode = Boolean(res.testMode);
+          applyTestModeUi();
+          showToast(res.message || (hubState.testMode ? 'Test Mode ON' : 'Test Mode OFF'));
+        })
+        .withFailureHandler((err) => showToast((err && err.message) || 'Failed to toggle Test Mode.', true))
+        .setTestMode(Boolean(nextVal));
+    }
+
+    function renderSidebarNav() {
+      const nav = document.getElementById('sidebarNav');
+      if (!nav || !hubState.tabPrefs || hubState.tabPrefs.length === 0) return;
+      const activePanel = document.querySelector('.view-panel.active');
+      const activeId = activePanel ? activePanel.id.replace('view-', '') : 'emails';
+
+      nav.innerHTML = '<div class="nav-section">Tools</div>' + hubState.tabPrefs.map((t) => `
+        <button class="nav-item ${activeId === t.id ? 'active' : ''}" id="nav-${escapeHtml(t.id)}" type="button" onclick="switchTool('${escapeHtml(t.id)}')">
+          <span>${t.icon || '&#9679;'}</span>
+          <span class="nav-label">${escapeHtml(t.label)}</span>
+          <span class="tab-num-badge">${escapeHtml(t.num)}</span>
+        </button>
+      `).join('');
+    }
+
+    function renderSettingsTabsTable() {
+      const tbody = document.getElementById('tabPrefsTbody');
+      if (!tbody) return;
+      tbody.innerHTML = hubState.tabPrefs.map((t, idx) => `
+        <tr>
+          <td><span class="badge" style="background:#18181B; color:#fff; font-family:monospace;">Tab ${escapeHtml(t.num)}</span></td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-sm" type="button" onclick="moveTabPref(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>&#8593;</button>
+            <button class="btn btn-sm" type="button" onclick="moveTabPref(${idx}, 1)" ${idx === hubState.tabPrefs.length - 1 ? 'disabled' : ''}>&#8595;</button>
+          </td>
+          <td>
+            <input type="text" value="${escapeHtml(t.label)}" oninput="onTabLabelInput(${idx}, this.value)" style="width:100%; max-width:360px; padding:6px 10px; border:1px solid var(--border); border-radius:7px; font-size:13px;" />
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function moveTabPref(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= hubState.tabPrefs.length) return;
+      const tmp = hubState.tabPrefs[idx];
+      hubState.tabPrefs[idx] = hubState.tabPrefs[target];
+      hubState.tabPrefs[target] = tmp;
+      renderSettingsTabsTable();
+      renderSidebarNav();
+    }
+
+    function onTabLabelInput(idx, val) {
+      if (!hubState.tabPrefs[idx]) return;
+      hubState.tabPrefs[idx].label = val;
+      renderSidebarNav();
+    }
+
+    function saveTabPrefsUi() {
+      const btn = document.getElementById('saveTabPrefsBtn');
+      btn.disabled = true; btn.textContent = 'Saving...';
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Save Tab Layout';
+          hubState.tabPrefs = res.tabPrefs || hubState.tabPrefs;
+          renderSidebarNav();
+          renderSettingsTabsTable();
+          showToast(res.message || 'Saved tab layout.');
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Save Tab Layout';
+          showToast((err && err.message) || 'Failed to save tab layout.', true);
+        })
+        .saveTabPrefs(hubState.tabPrefs);
+    }
+
+    function resetTabPrefsUi() {
+      if (!confirm('Reset all sidebar tab names and ordering back to defaults?')) return;
+      google.script.run
+        .withSuccessHandler((res) => {
+          hubState.tabPrefs = res.tabPrefs || [];
+          renderSidebarNav();
+          renderSettingsTabsTable();
+          showToast(res.message || 'Reset tabs to defaults.');
+        })
+        .withFailureHandler((err) => showToast((err && err.message) || 'Reset failed.', true))
+        .resetTabPrefs();
+    }
+
+    /* ----- Staff Directory CRUD ----- */
+    function setStaffGroupFilter(grp, btnEl) {
+      hubState.staffFilter = grp;
+      document.querySelectorAll('#view-settings .tab[data-sgrp]').forEach((b) => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      renderStaffDirectoryTable();
+    }
+
+    function renderStaffDirectoryTable() {
+      const tbody = document.getElementById('staffDirTbody');
+      const countEl = document.getElementById('staffTotalCount');
+      if (!tbody) return;
+      if (countEl) countEl.textContent = hubState.staff.length;
+
+      const q = (document.getElementById('staffSearchInput')?.value || '').trim().toLowerCase();
+      const filtered = hubState.staff.filter((s) => {
+        if (hubState.staffFilter !== 'ALL' && s.group !== hubState.staffFilter) return false;
+        if (q && !(String(s.fullName || '').toLowerCase().includes(q) || String(s.email || '').toLowerCase().includes(q))) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px; color:#6B7280;">No matching staff members.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((s) => {
+        const grpBg = s.group === 'Teachers' ? '#EFF6FF; color:#1D4ED8;' : (s.group === 'ES Team' ? '#ECFDF5; color:#047857;' : '#F3F4F6; color:#374151;');
+        const linkHtml = s.link
+          ? `<a href="${escapeHtml(s.link)}" target="_blank" rel="noopener" style="color:#A60B2B; font-weight:600; font-size:12px;">Open Sheet &#8599;</a>`
+          : '<span style="color:#9CA3AF; font-size:12px;">—</span>';
+        const safeId = escapeHtml(s.id).replace(/'/g, "\\'");
+        const safeName = escapeHtml(s.fullName).replace(/'/g, "\\'");
+        return `
+          <tr>
+            <td><div style="font-weight:600;">${escapeHtml(s.fullName)}</div><div style="font-size:11px; color:#6B7280;">Greeting: ${escapeHtml(s.firstName || '')}</div></td>
+            <td style="font-size:12.5px;">${escapeHtml(s.email || '(No email)')}</td>
+            <td><span class="badge" style="background:${grpBg}">${escapeHtml(s.group)}</span></td>
+            <td>${linkHtml}</td>
+            <td style="text-align:center; white-space:nowrap;">
+              <button class="btn btn-sm" type="button" onclick="openStaffModal('${safeId}')">Edit</button>
+              <button class="btn-icon-danger" type="button" onclick="deleteStaffUi('${safeId}', '${safeName}')">&times;</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openStaffModal(id) {
+      const existing = id ? hubState.staff.find((s) => s.id === id) : null;
+      document.getElementById('staffModalTitle').textContent = existing ? 'Edit Staff Member' : 'Add Staff Member';
+      document.getElementById('smId').value = existing ? existing.id : '';
+      document.getElementById('smFullName').value = existing ? (existing.fullName || '') : '';
+      document.getElementById('smFirstName').value = existing ? (existing.firstName || '') : '';
+      document.getElementById('smEmail').value = existing ? (existing.email || '') : '';
+      document.getElementById('smGroup').value = existing ? (existing.group || 'Teachers') : 'Teachers';
+      document.getElementById('smLink').value = existing ? (existing.link || '') : '';
+      document.getElementById('staffMemberModal').classList.add('open');
+      document.getElementById('smFullName').focus();
+    }
+
+    function closeStaffModal() {
+      document.getElementById('staffMemberModal').classList.remove('open');
+    }
+
+    function syncTeachersAcrossHub(teachers) {
+      if (!Array.isArray(teachers)) return;
+      state.teachers = teachers;
+      if (typeof populatePreviewSelect === 'function') populatePreviewSelect();
+      if (typeof renderTable === 'function') renderTable();
+      if (typeof renderPreview === 'function') renderPreview();
+      if (typeof renderCmTeacherTable === 'function') renderCmTeacherTable();
+      if (typeof renderTrackerGrid === 'function') renderTrackerGrid();
+    }
+
+    function submitStaffModalUi() {
+      const payload = {
+        id: document.getElementById('smId').value,
+        fullName: document.getElementById('smFullName').value.trim(),
+        firstName: document.getElementById('smFirstName').value.trim(),
+        email: document.getElementById('smEmail').value.trim(),
+        group: document.getElementById('smGroup').value,
+        link: document.getElementById('smLink').value.trim()
+      };
+      if (!payload.fullName) { showToast('Please enter a Full Name.', true); return; }
+
+      const btn = document.getElementById('smSaveBtn');
+      btn.disabled = true; btn.textContent = 'Saving...';
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Save Staff';
+          closeStaffModal();
+          hubState.staff = res.staff || [];
+          renderStaffDirectoryTable();
+          syncTeachersAcrossHub(res.teachers);
+          ['ccInput', 'rdCcInput', 'cfCcInput'].forEach((id) => renderCcPicker(id));
+          showToast(res.message || 'Saved staff member.');
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Save Staff';
+          showToast((err && err.message) || 'Save failed.', true);
+        })
+        .saveStaffMember(payload);
+    }
+
+    function deleteStaffUi(id, name) {
+      if (!confirm(`Remove "${name}" from the Staff Directory?`)) return;
+      google.script.run
+        .withSuccessHandler((res) => {
+          hubState.staff = res.staff || [];
+          renderStaffDirectoryTable();
+          syncTeachersAcrossHub(res.teachers);
+          ['ccInput', 'rdCcInput', 'cfCcInput'].forEach((id) => renderCcPicker(id));
+          showToast(res.message || 'Removed.');
+        })
+        .withFailureHandler((err) => showToast((err && err.message) || 'Delete failed.', true))
+        .deleteStaffMember(id);
+    }
+
+    function resetStaffDirectoryUi() {
+      if (!confirm('Reset the Staff Directory back to the built-in default list?')) return;
+      google.script.run
+        .withSuccessHandler((res) => {
+          hubState.staff = res.staff || [];
+          renderStaffDirectoryTable();
+          syncTeachersAcrossHub(res.teachers);
+          ['ccInput', 'rdCcInput', 'cfCcInput'].forEach((id) => renderCcPicker(id));
+          showToast(res.message || 'Reset complete.');
+        })
+        .withFailureHandler((err) => showToast((err && err.message) || 'Reset failed.', true))
+        .resetStaffDirectoryDefaults();
+    }
+
+    /* ----- Reusable CC Chip Picker ----- */
+    function parseEmailCsv(str) {
+      return String(str || '').split(/[,;]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
+    }
+
+    function getStaffDisplayByEmail(email) {
+      const target = String(email || '').trim().toLowerCase();
+      const found = hubState.staff.find((s) => (s.email || '').toLowerCase() === target);
+      return found ? found.fullName : target;
+    }
+
+    function renderCcPicker(inputId) {
+      const inp = document.getElementById(inputId);
+      const container = document.getElementById('ccChips_' + inputId);
+      if (!inp || !container) return;
+
+      const emails = parseEmailCsv(inp.value);
+      if (emails.length === 0) {
+        container.innerHTML = '<span style="font-size:12px; color:#9CA3AF;">No CC selected</span>';
+        return;
+      }
+
+      container.innerHTML = emails.map((em) => {
+        const label = getStaffDisplayByEmail(em);
+        const safeEm = em.replace(/'/g, "\\'");
+        return `<span class="cc-chip" title="${escapeHtml(em)}">${escapeHtml(label)}<button class="cc-chip-x" type="button" onclick="removeCcChip('${inputId}', '${safeEm}')">&times;</button></span>`;
+      }).join('');
+    }
+
+    function removeCcChip(inputId, emailToRemove) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      const next = parseEmailCsv(inp.value).filter((e) => e !== emailToRemove.toLowerCase());
+      inp.value = next.join(', ');
+      renderCcPicker(inputId);
+      if (inputId === 'ccInput' && typeof renderPreview === 'function') renderPreview();
+    }
+
+    function openCcPickerModal(inputId) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      hubState.ccTargetId = inputId;
+      hubState.ccSelectedSet = new Set(parseEmailCsv(inp.value));
+      document.getElementById('ccModalSearch').value = '';
+      document.getElementById('ccModalCustomInput').value = '';
+      renderCcPickerModalList();
+      document.getElementById('ccPickerModal').classList.add('open');
+    }
+
+    function closeCcPickerModal() {
+      document.getElementById('ccPickerModal').classList.remove('open');
+      hubState.ccTargetId = null;
+    }
+
+    function renderCcPickerModalList() {
+      const wrap = document.getElementById('ccModalList');
+      if (!wrap) return;
+      const q = (document.getElementById('ccModalSearch')?.value || '').trim().toLowerCase();
+      const groups = ['ES Team', 'Accounts / Other', 'Teachers'];
+      const knownEmails = new Set(hubState.staff.map((s) => (s.email || '').toLowerCase()).filter(Boolean));
+      const customExtras = Array.from(hubState.ccSelectedSet).filter((e) => !knownEmails.has(e));
+
+      let html = '';
+      groups.forEach((grp) => {
+        const members = hubState.staff.filter((s) => {
+          if (s.group !== grp || !s.email) return false;
+          if (q && !(s.fullName.toLowerCase().includes(q) || s.email.toLowerCase().includes(q))) return false;
+          return true;
+        });
+        if (members.length === 0) return;
+
+        const safeGrp = grp.replace(/'/g, "\\'");
+        html += `
+          <div class="cc-picker-group">
+            <div class="cc-picker-group-head">
+              <span>${escapeHtml(grp)} (${members.length})</span>
+              <span style="display:flex; gap:6px;">
+                <button class="btn btn-sm" type="button" style="padding:2px 7px; font-size:11px;" onclick="ccModalSelectGroup('${safeGrp}', true)">All</button>
+                <button class="btn btn-sm" type="button" style="padding:2px 7px; font-size:11px;" onclick="ccModalSelectGroup('${safeGrp}', false)">None</button>
+              </span>
+            </div>
+            <div class="cc-picker-grid">
+              ${members.map((m) => {
+                const em = m.email.toLowerCase();
+                const checked = hubState.ccSelectedSet.has(em) ? 'checked' : '';
+                const safeEm = em.replace(/'/g, "\\'");
+                return `
+                  <label class="cc-picker-item">
+                    <input type="checkbox" ${checked} onchange="toggleCcModalEmail('${safeEm}', this.checked)" />
+                    <div style="min-width:0;">
+                      <div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(m.fullName)}</div>
+                      <div style="font-size:11px; color:#6B7280; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(em)}</div>
+                    </div>
+                  </label>`;
+              }).join('')}
+            </div>
+          </div>`;
+      });
+
+      if (customExtras.length > 0) {
+        html += `
+          <div class="cc-picker-group">
+            <div class="cc-picker-group-head"><span>Custom Emails</span></div>
+            <div class="cc-picker-grid">
+              ${customExtras.map((em) => {
+                const safeEm = em.replace(/'/g, "\\'");
+                return `
+                  <label class="cc-picker-item">
+                    <input type="checkbox" checked onchange="toggleCcModalEmail('${safeEm}', this.checked)" />
+                    <span style="font-size:12px;">${escapeHtml(em)}</span>
+                  </label>`;
+              }).join('')}
+            </div>
+          </div>`;
+      }
+
+      wrap.innerHTML = html || '<p style="color:#6B7280; text-align:center;">No matching staff.</p>';
+    }
+
+    function toggleCcModalEmail(email, checked) {
+      if (checked) hubState.ccSelectedSet.add(email);
+      else hubState.ccSelectedSet.delete(email);
+    }
+
+    function ccModalSelectGroup(grp, checked) {
+      hubState.staff.filter((s) => s.group === grp && s.email).forEach((s) => {
+        const em = s.email.toLowerCase();
+        if (checked) hubState.ccSelectedSet.add(em);
+        else hubState.ccSelectedSet.delete(em);
+      });
+      renderCcPickerModalList();
+    }
+
+    function ccModalAddCustomEmail() {
+      const inp = document.getElementById('ccModalCustomInput');
+      const val = (inp.value || '').trim().toLowerCase();
+      if (!val || !val.includes('@')) { showToast('Enter a valid email address.', true); return; }
+      hubState.ccSelectedSet.add(val);
+      inp.value = '';
+      renderCcPickerModalList();
+    }
+
+    function applyCcPickerModal() {
+      if (!hubState.ccTargetId) return;
+      const targetInp = document.getElementById(hubState.ccTargetId);
+      if (targetInp) {
+        targetInp.value = Array.from(hubState.ccSelectedSet).join(', ');
+        renderCcPicker(hubState.ccTargetId);
+        if (hubState.ccTargetId === 'ccInput' && typeof renderPreview === 'function') renderPreview();
+      }
+      closeCcPickerModal();
     }
 </script>
 </body>

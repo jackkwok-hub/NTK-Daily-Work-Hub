@@ -72,7 +72,7 @@ function getMasterTabPeriods(urlOrId, tabName) {
 }
 
 /**
- * Adds a teacher to the shared Tab 1 + Tab 3 list (email optional when added from Tab 3).
+ * Adds a teacher to the unified Staff Directory (synced with Settings, Tab 1, Tab 3, Tab 4, Tab 5, Tab 6).
  */
 function addSharedTeacher(payload) {
   const name = String(payload.name || '').trim();
@@ -82,35 +82,53 @@ function addSharedTeacher(payload) {
   if (!name) throw new Error('Please enter the teacher name.');
   if (!link) throw new Error('Please enter the Google Sheet link.');
 
-  const list = getTeachersStore_();
-  const dup = list.some((t) => {
-    if (email && t.email && t.email.toLowerCase() === email) return true;
-    return String(t.link || '').trim() === link;
+  const staff = getStaffDirectoryStore_();
+  const dup = staff.some((s) => {
+    if (email && s.email && s.email.toLowerCase() === email) return true;
+    return link && String(s.link || '').trim() === link;
   });
   if (dup) throw new Error('A teacher with this email or sheet link already exists.');
 
-  list.push({ email: email, name: name, link: link });
-  saveTeachersStore_(list);
+  staff.push({
+    id: 'st_' + new Date().getTime() + '_' + Math.floor(Math.random() * 1000),
+    fullName: name,
+    firstName: name.split(/\s+/)[0] || name,
+    email: email,
+    group: 'Teachers',
+    link: link
+  });
+  saveStaffDirectoryStore_(staff);
 
-  return { ok: true, teachers: list, message: 'Added ' + name + ' (synced with Tab 1 & Tab 3).' };
+  return {
+    ok: true,
+    staff: staff,
+    teachers: getTeachersFromDirectory_(),
+    message: 'Added ' + name + ' (synced with Settings & all tabs).'
+  };
 }
 
 /**
- * Removes a teacher from the shared Tab 1 + Tab 3 list by email or sheet link.
+ * Removes a teacher from the unified Staff Directory by email or sheet link.
  */
 function removeSharedTeacher(payload) {
   const targetEmail = String((payload && payload.email) || '').trim().toLowerCase();
   const targetLink = String((payload && payload.link) || '').trim();
 
-  const list = getTeachersStore_();
-  const filtered = list.filter((t) => {
-    if (targetEmail && t.email && t.email.toLowerCase() === targetEmail) return false;
-    if (!targetEmail && targetLink && String(t.link || '').trim() === targetLink) return false;
+  const staff = getStaffDirectoryStore_();
+  const filtered = staff.filter((s) => {
+    if (s.group !== 'Teachers') return true;
+    if (targetEmail && s.email && s.email.toLowerCase() === targetEmail) return false;
+    if (!targetEmail && targetLink && String(s.link || '').trim() === targetLink) return false;
     return true;
   });
 
-  saveTeachersStore_(filtered);
-  return { ok: true, teachers: filtered, message: 'Teacher removed (synced with Tab 1 & Tab 3).' };
+  saveStaffDirectoryStore_(filtered);
+  return {
+    ok: true,
+    staff: filtered,
+    teachers: getTeachersFromDirectory_(),
+    message: 'Teacher removed (synced with Settings & all tabs).'
+  };
 }
 
 /**

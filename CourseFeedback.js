@@ -246,6 +246,7 @@ function sendCourseFeedbackEmails(payload) {
   }
   if (!sentLog[seasonRoundKey]) sentLog[seasonRoundKey] = {};
 
+  const isTestMode = getTestMode_();
   let sentCount = 0;
   let skippedCount = 0;
   const results = [];
@@ -254,7 +255,7 @@ function sendCourseFeedbackEmails(payload) {
     const toField = (item.emails || []).filter(Boolean).join(',');
     if (!toField) {
       skippedCount++;
-      results.push({ key: item.key, ok: false, status: 'Skipped: No matched email' });
+      results.push({ key: item.key, ok: false, status: 'Skipped: No matched email', isTest: isTestMode });
       return;
     }
 
@@ -276,22 +277,32 @@ function sendCourseFeedbackEmails(payload) {
           <p>${bodyHtml}</p>
           ${tableHtml}
           <br>
-          <p style="font-size:11px;color:#6b7280;">${seasonRoundKey} | Generated: ${timestamp}</p>
+          <p style="font-size:11px;color:#6b7280;">${escapeHtmlServer_(seasonRoundKey)} | Generated: ${timestamp}</p>
         </div>`
     };
     if (ccList) mailOptions.cc = ccList;
 
-    MailApp.sendEmail(mailOptions);
-    const statusText = 'Sent: ' + timestamp;
-    sentLog[seasonRoundKey][item.key] = statusText;
-    sentCount++;
-    results.push({ key: item.key, ok: true, status: statusText });
+    try {
+      const sendRes = sendHubEmail_(mailOptions);
+      const statusText = sendRes.isTest ? ('Test Sent: ' + timestamp) : ('Sent: ' + timestamp);
+      if (!sendRes.isTest) {
+        sentLog[seasonRoundKey][item.key] = statusText;
+      }
+      sentCount++;
+      results.push({ key: item.key, ok: true, status: statusText, isTest: sendRes.isTest });
+    } catch (err) {
+      skippedCount++;
+      results.push({ key: item.key, ok: false, status: 'Error: ' + (err.message || 'Send failed'), isTest: isTestMode });
+    }
   });
 
-  props.setProperty('CF_SENT_LOG', JSON.stringify(sentLog));
+  if (!isTestMode) {
+    props.setProperty('CF_SENT_LOG', JSON.stringify(sentLog));
+  }
 
   return {
     ok: true,
+    isTest: isTestMode,
     sentCount: sentCount,
     skippedCount: skippedCount,
     results: results,

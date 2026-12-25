@@ -50,17 +50,11 @@ function doGet() {
 }
 
 function getTeachersStore_() {
-  const raw = PropertiesService.getUserProperties().getProperty('DROPPED_EMAIL_TEACHERS_LIST');
-  if (!raw) return DEFAULT_TEACHERS.slice();
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : DEFAULT_TEACHERS.slice();
-  } catch (e) {
-    return DEFAULT_TEACHERS.slice();
-  }
+  return getTeachersFromDirectory_();
 }
 
 function saveTeachersStore_(list) {
+  // Legacy shim: kept only for backwards compatibility if called directly
   PropertiesService.getUserProperties().setProperty('DROPPED_EMAIL_TEACHERS_LIST', JSON.stringify(list));
 }
 
@@ -98,33 +92,13 @@ function getInitialData() {
 }
 
 function addTeacher(payload) {
-  const name = String(payload.name || '').trim();
-  const email = String(payload.email || '').trim().toLowerCase();
-  const link = String(payload.link || '').trim();
-
-  if (!name) throw new Error('Please enter the teacher name.');
-  if (!email || !email.includes('@')) throw new Error('Please enter a valid email address.');
-  if (!link) throw new Error('Please enter the Google Sheet link.');
-
-  const list = getTeachersStore_();
-  const exists = list.some((t) => t.email.toLowerCase() === email);
-  if (exists) throw new Error('A teacher with this email already exists.');
-
-  list.push({ email: email, name: name, link: link });
-  saveTeachersStore_(list);
-
-  return { ok: true, teachers: list, message: `Added ${name}.` };
+  const res = addSharedTeacher(payload);
+  return { ok: true, teachers: res.teachers, message: res.message };
 }
 
 function removeTeacher(emailToRemove) {
-  const target = String(emailToRemove || '').trim().toLowerCase();
-  if (!target) throw new Error('Missing teacher email.');
-
-  const list = getTeachersStore_();
-  const filtered = list.filter((t) => t.email.toLowerCase() !== target);
-  saveTeachersStore_(filtered);
-
-  return { ok: true, teachers: filtered, message: 'Teacher removed.' };
+  const res = removeSharedTeacher({ email: emailToRemove });
+  return { ok: true, teachers: res.teachers, message: res.message };
 }
 
 function saveTemplateConfig(payload) {
@@ -177,6 +151,7 @@ function sendSelectedTeacherEmails(payload) {
   const store = getStatusStore_();
   if (!store[reportMonth]) store[reportMonth] = {};
 
+  const isTestMode = getTestMode_();
   let sentCount = 0;
   let skippedCount = 0;
   const results = [];
@@ -205,24 +180,35 @@ function sendSelectedTeacherEmails(payload) {
       };
       if (ccList) mailOptions.cc = ccList;
 
-      MailApp.sendEmail(mailOptions);
-
-      const statusText = `Sent: ${timestamp}`;
-      store[reportMonth][teacher.email.toLowerCase()] = statusText;
-      sentCount++;
-      results.push({ email: teacher.email, name: teacher.name, status: statusText, ok: true });
+      try {
+        const sendRes = sendHubEmail_(mailOptions);
+        const statusText = sendRes.isTest ? `Test Sent: ${timestamp}` : `Sent: ${timestamp}`;
+        if (!sendRes.isTest) {
+          store[reportMonth][teacher.email.toLowerCase()] = statusText;
+        }
+        sentCount++;
+        results.push({ email: teacher.email, name: teacher.name, status: statusText, ok: true, isTest: sendRes.isTest });
+      } catch (err) {
+        skippedCount++;
+        results.push({ email: teacher.email, name: teacher.name, status: 'Error: ' + (err.message || 'Send failed'), ok: false, isTest: isTestMode });
+      }
     } else {
       const statusText = 'Skipped: Missing Email or Link';
-      store[reportMonth][teacher.email.toLowerCase()] = statusText;
+      if (!isTestMode) {
+        store[reportMonth][teacher.email.toLowerCase()] = statusText;
+      }
       skippedCount++;
-      results.push({ email: teacher.email, name: teacher.name, status: statusText, ok: false });
+      results.push({ email: teacher.email, name: teacher.name, status: statusText, ok: false, isTest: isTestMode });
     }
   });
 
-  saveStatusStore_(store);
+  if (!isTestMode) {
+    saveStatusStore_(store);
+  }
 
   return {
     ok: true,
+    isTest: isTestMode,
     sentCount: sentCount,
     skippedCount: skippedCount,
     results: results,

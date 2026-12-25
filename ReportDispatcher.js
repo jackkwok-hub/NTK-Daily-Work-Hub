@@ -9,7 +9,7 @@
  */
 
 const RD_DEFAULT_CONFIG = {
-  ccList: 'jack.kwok@ntk.edu.hk, cynthia.lau@ntk.edu.hk, ruby.tang@ntk.edu.hk, Kyle.long@ntk.edu.hk, ofee.luo@ntk.edu.hk',
+  ccList: 'jack.kwok@ntk.edu.hk, cynthia.lau@ntk.edu.hk, kyle.long@ntk.edu.hk, ofee.luo@ntk.edu.hk',
   templates: {
     co_plw: {
       subject: 'Course to PL arrangement for',
@@ -99,36 +99,7 @@ function saveReportDispatcherConfig(payload) {
 }
 
 function resolveTeacherEmail_(teacherFullName, teachersList) {
-  const raw = String(teacherFullName || '').trim().toLowerCase();
-  if (!raw) return '';
-
-  const dotName = raw.replace(/\s+/g, '.');
-  for (let i = 0; i < teachersList.length; i++) {
-    const email = String(teachersList[i].email || '').trim().toLowerCase();
-    if (!email) continue;
-    const prefix = email.split('@')[0];
-    if (prefix === dotName) return email;
-  }
-
-  const parts = raw.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    for (let i = 0; i < teachersList.length; i++) {
-      const email = String(teachersList[i].email || '').trim().toLowerCase();
-      if (!email) continue;
-      const prefix = email.split('@')[0];
-      if (parts.every((p) => prefix.includes(p))) return email;
-    }
-  }
-
-  const firstMatches = teachersList.filter((t) => {
-    const n = String(t.name || '').trim().toLowerCase();
-    return n && (raw === n || raw.startsWith(n + ' '));
-  });
-  if (firstMatches.length === 1 && firstMatches[0].email) {
-    return String(firstMatches[0].email).trim().toLowerCase();
-  }
-
-  return '';
+  return resolveStaffEmail_(teacherFullName, getStaffDirectoryStore_());
 }
 
 function formatRdDate_(val, tz) {
@@ -389,14 +360,14 @@ function buildRdHtmlTable_(headers, rows) {
   let html = '<table style="border-collapse:collapse;width:100%;font-size:12px;border:1px solid #ddd;">';
   html += '<tr style="background:#A60B2B;color:#fff;font-weight:bold;">';
   headers.forEach((h) => {
-    html += '<th style="border:1px solid #ddd;padding:7px;text-align:left;">' + h + '</th>';
+    html += '<th style="border:1px solid #ddd;padding:7px;text-align:left;">' + escapeHtmlServer_(h) + '</th>';
   });
   html += '</tr>';
 
   rows.forEach((row) => {
     html += '<tr>';
     row.forEach((cell) => {
-      html += '<td style="border:1px solid #ddd;padding:7px;">' + String(cell || '') + '</td>';
+      html += '<td style="border:1px solid #ddd;padding:7px;">' + escapeHtmlServer_(cell) + '</td>';
     });
     html += '</tr>';
   });
@@ -414,6 +385,7 @@ function sendReportDispatcherEmails(payload) {
   const ccList = String(payload.ccList || '').trim();
   const tz = Session.getScriptTimeZone() || 'Asia/Hong_Kong';
   const timestamp = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
+  const isTestMode = getTestMode_();
 
   let sentCount = 0;
   let skippedCount = 0;
@@ -423,13 +395,13 @@ function sendReportDispatcherEmails(payload) {
     const toField = (item.emails || []).filter(Boolean).join(',');
     if (!toField) {
       skippedCount++;
-      results.push({ key: item.key, ok: false, status: 'Skipped: No matched teacher email' });
+      results.push({ key: item.key, ok: false, status: 'Skipped: No matched teacher email', isTest: isTestMode });
       return;
     }
 
     const tableHtml = buildRdHtmlTable_(item.headers || [], item.rows || []);
-    const bodyHtml = String(item.body || '').replace(/\n/g, '<br>');
-    const contextStr = (item.students || []).join(', ');
+    const bodyHtml = escapeHtmlServer_(item.body || '').replace(/\n/g, '<br>');
+    const contextStr = escapeHtmlServer_((item.students || []).join(', '));
 
     const mailOptions = {
       to: toField,
@@ -444,13 +416,20 @@ function sendReportDispatcherEmails(payload) {
     };
     if (ccList) mailOptions.cc = ccList;
 
-    MailApp.sendEmail(mailOptions);
-    sentCount++;
-    results.push({ key: item.key, ok: true, status: 'Sent: ' + timestamp });
+    try {
+      const sendRes = sendHubEmail_(mailOptions);
+      const statusText = sendRes.isTest ? ('Test Sent: ' + timestamp) : ('Sent: ' + timestamp);
+      sentCount++;
+      results.push({ key: item.key, ok: true, status: statusText, isTest: sendRes.isTest });
+    } catch (err) {
+      skippedCount++;
+      results.push({ key: item.key, ok: false, status: 'Error: ' + (err.message || 'Send failed'), isTest: isTestMode });
+    }
   });
 
   return {
     ok: true,
+    isTest: isTestMode,
     sentCount: sentCount,
     skippedCount: skippedCount,
     results: results
