@@ -415,6 +415,26 @@ function saveMaterialToDrive(payload) {
   file.setDescription(description);
 
   const folderPath = folderPathParts.join(' / ');
+  clearMaterialDirectoryCache_();
+
+  const entry = {
+    id: file.getId(),
+    name: file.getName(),
+    url: file.getUrl(),
+    folderName: targetFolder.getName(),
+    folderUrl: targetFolder.getUrl(),
+    folderPath: folderPath,
+    curriculum: route.curriculumLabel,
+    subject: String(payload.subject || '').trim() || route.curriculumLabel,
+    type: mode === 'notes' ? 'Notes' : (mode === 'worksheet' ? 'Worksheets & MS' : 'Combined'),
+    date: dateStr,
+    student: studentNameRaw || 'General',
+    topic: topicTitle || topicCode || file.getName(),
+    description: description,
+    lastUpdated: Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm'),
+    isTest: isTestMode
+  };
+
   return {
     ok: true,
     isTest: isTestMode,
@@ -423,6 +443,204 @@ function saveMaterialToDrive(payload) {
     fileUrl: file.getUrl(),
     folderPath: folderPath,
     description: description,
+    entry: entry,
     message: (isTestMode ? '[TEST MODE] ' : '') + 'Saved ' + file.getName() + ' → ' + folderPath
+  };
+}
+
+function clearMaterialDirectoryCache_() {
+  try {
+    const cache = CacheService.getUserCache();
+    const rootId = getMaterialsRootFolderId_();
+    cache.remove('MS_DIR_LIVE_' + rootId);
+    cache.remove('MS_DIR_TEST_' + rootId);
+  } catch (e) {}
+}
+
+function normalizeMaterialType_(rawType, pathSegments) {
+  const joined = (String(rawType || '') + ' ' + (pathSegments || []).join(' ')).toLowerCase();
+  if (joined.includes('worksheet') || /\bms\b/.test(joined)) return 'Worksheets & MS';
+  if (joined.includes('note') && !joined.includes('combined')) return 'Notes';
+  if (joined.includes('combined')) return 'Combined';
+  return 'Combined';
+}
+
+function parseMaterialDescription_(desc) {
+  const out = {};
+  String(desc || '').split('|').forEach((part) => {
+    const idx = part.indexOf(':');
+    if (idx === -1) return;
+    const k = part.slice(0, idx).trim().toLowerCase();
+    const v = part.slice(idx + 1).trim();
+    if (k && v) out[k] = v;
+  });
+  return out;
+}
+
+function scanMaterialFolderRecursive_(folder, pathSegments, isTestMode, outList, tz) {
+  const folderName = folder.getName();
+  const folderUrl = folder.getUrl();
+  const folderPath = pathSegments.join(' / ');
+
+  const files = folder.getFiles();
+  while (files.hasNext()) {
+    const file = files.next();
+    if (file.isTrashed()) continue;
+
+    const name = file.getName();
+    const isTestFile = name.indexOf('[TEST]_') === 0 || pathSegments.indexOf('_TEST') > -1;
+    if (!isTestMode && isTestFile) continue;
+
+    const desc = file.getDescription() || '';
+    const meta = parseMaterialDescription_(desc);
+
+    // Date fallback from filename YYYY-MM-DD or file lastUpdated
+    let dateStr = meta.date || '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      const dm = name.match(/(\d{4}-\d{2}-\d{2})/);
+      dateStr = dm ? dm[1] : Utilities.formatDate(file.getLastUpdated(), tz, 'yyyy-MM-dd');
+    }
+
+    // Derive curriculum & subject from metadata or folder hierarchy (pathSegments[0] = root)
+    const relSegs = pathSegments.slice(1).filter((s) => s !== '_TEST');
+    const typeLabel = normalizeMaterialType_(meta.type || name, relSegs);
+    const nonTypeSegs = relSegs.filter((s) => !/^(notes|worksheets & ms|combined)$/i.test(s));
+    const curriculum = meta.curriculum || nonTypeSegs.join(' — ') || (isTestFile ? 'Test Sandbox' : 'General');
+
+    let subject = 'Chemistry';
+    const currUp = curriculum.toUpperCase();
+    if (currUp.includes('PHYS')) subject = 'Physics';
+    else if (currUp.includes('BIO')) subject = 'Biology';
+    else if (currUp.includes('CHEM')) subject = 'Chemistry';
+    else if (currUp.includes('MATH')) subject = 'Mathematics';
+    else subject = curriculum;
+
+    // Student & Topic fallback from filename when Description is absent
+    let student = meta.student || '';
+    let topic = meta.topic || '';
+    if (!student || !topic) {
+      const stripped = name.replace(/^\[TEST\]_/, '').replace(/\.pdf$/i, '').replace(/\.tex$/i, '');
+      const parts = stripped.split('_').filter(Boolean);
+      // Format: [YYYY-MM-DD, (optional Student), Topic..., Type]
+      if (parts.length >= 3 && /^\d{4}-\d{2}-\d{2}$/.test(parts[0])) {
+        const middle = parts.slice(1, parts.length - 1);
+        if (!student) {
+          if (middle.length >= 2 && !/^[SR]\d|^Topic|^Unit|^\d/i.test(middle[0])) {
+            student = middle[0].replace(/-/g, ' ');
+            if (!topic) topic = middle.slice(1).join(' ');
+          } else {
+            student = 'General';
+            if (!topic) topic = middle.join(' ');
+          }
+        } else if (!topic) {
+          topic = middle.join(' ');
+        }
+      }
+    }
+    if (!student) student = 'General';
+    if (!topic) topic = name.replace(/\.pdf$/i, '');
+
+    outList.push({
+      id: file.getId(),
+      name: name,
+      url: file.getUrl(),
+      folderName: folderName,
+      folderUrl: folderUrl,
+      folderPath: folderPath,
+      curriculum: curriculum,
+      subject: subject,
+      type: typeLabel,
+      date: dateStr,
+      student: student,
+      topic: topic,
+      description: desc,
+      lastUpdated: Utilities.formatDate(file.getLastUpdated(), tz, 'yyyy-MM-dd HH:mm'),
+      isTest: isTestFile
+    });
+  }
+
+  const subfolders = folder.getFolders();
+  while (subfolders.hasNext()) {
+    const sub = subfolders.next();
+    if (sub.isTrashed()) continue;
+    const subName = sub.getName();
+    if (!isTestMode && subName === '_TEST') continue;
+    scanMaterialFolderRecursive_(sub, pathSegments.concat([subName]), isTestMode, outList, tz);
+  }
+}
+
+/**
+ * Recursively scans the configured Teaching Materials Drive folder and returns
+ * a flat list of saved materials (cached for 5 minutes unless forceRefresh=true).
+ */
+function listSavedMaterials(forceRefresh) {
+  const isTestMode = getTestMode_();
+  const rootFolderId = getMaterialsRootFolderId_();
+  const cacheKey = (isTestMode ? 'MS_DIR_TEST_' : 'MS_DIR_LIVE_') + rootFolderId;
+  const cache = CacheService.getUserCache();
+
+  if (!forceRefresh) {
+    try {
+      const cached = cache.get(cacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && Array.isArray(parsed.items)) {
+          parsed.fromCache = true;
+          return parsed;
+        }
+      }
+    } catch (e) {}
+  }
+
+  const rootFolder = DriveApp.getFolderById(rootFolderId);
+  const tz = Session.getScriptTimeZone() || 'Asia/Hong_Kong';
+  const items = [];
+  scanMaterialFolderRecursive_(rootFolder, [rootFolder.getName()], isTestMode, items, tz);
+
+  // Default sort: newest date first, then newest lastUpdated
+  items.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.lastUpdated || '').localeCompare(a.lastUpdated || ''));
+
+  const result = {
+    ok: true,
+    isTest: isTestMode,
+    rootFolderName: rootFolder.getName(),
+    rootFolderUrl: rootFolder.getUrl(),
+    scannedAt: Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm'),
+    fromCache: false,
+    items: items
+  };
+
+  try {
+    const serialized = JSON.stringify(result);
+    if (serialized.length < 95000) {
+      cache.put(cacheKey, serialized, 300);
+    }
+  } catch (e) {}
+
+  return result;
+}
+
+/**
+ * Moves a saved material file to Drive Trash.
+ * In Test Mode, only [TEST]_ files may be trashed to protect production teaching files.
+ */
+function trashSavedMaterial(fileId) {
+  const id = String(fileId || '').trim();
+  if (!id) throw new Error('Missing file ID.');
+  const file = DriveApp.getFileById(id);
+  const name = file.getName();
+  const isTestMode = getTestMode_();
+
+  if (isTestMode && name.indexOf('[TEST]_') !== 0) {
+    throw new Error('Test Mode ON: Only [TEST]_ files can be trashed. Disable Test Mode to delete production files.');
+  }
+
+  file.setTrashed(true);
+  clearMaterialDirectoryCache_();
+  return {
+    ok: true,
+    id: id,
+    fileName: name,
+    message: 'Moved "' + name + '" to Drive Trash.'
   };
 }

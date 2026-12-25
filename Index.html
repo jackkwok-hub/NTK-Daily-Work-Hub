@@ -787,6 +787,34 @@
       color: #047857;
     }
 
+    /* Materials Directory Type Badges & Switcher */
+    .badge-type-notes { background: #EFF6FF; color: #1D4ED8; }
+    .badge-type-ws { background: #FEF3C7; color: #B45309; }
+    .badge-type-comb { background: #F5F3FF; color: #6D28D9; }
+    .ms-subtab-switch {
+      display: inline-flex;
+      background: #F3F4F6;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .ms-subtab-btn {
+      border: none;
+      background: transparent;
+      color: #4B5563;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .ms-subtab-btn.active {
+      background: var(--ntk-red);
+      color: #fff;
+    }
+
     @page { size: A4 portrait; margin: 12mm 12mm 16mm 12mm; }
     @media print {
       body.ms-printing { display: block !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
@@ -806,7 +834,7 @@
       <div class="brand-text">
         <div class="brand-title">Daily Work Hub</div>
         <div class="brand-sub">NTK Academic Group</div>
-        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.27</div>
+        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.28</div>
       </div>
     </div>
     <nav class="nav" id="sidebarNav">
@@ -1878,11 +1906,17 @@
     <!-- ==================== TAB 8: MATERIAL STUDIO ==================== -->
     <div class="view-panel" id="view-materials">
       <header class="topbar" style="gap:10px; flex-wrap:wrap;">
-        <div class="page-title">
-          <h1>Material Studio</h1>
-          <p>Monochrome exam-board LaTeX renderer wired to KLN Student Base.</p>
+        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+          <div class="page-title">
+            <h1>Material Studio</h1>
+            <p>Monochrome exam-board LaTeX renderer &amp; searchable Drive Materials Directory.</p>
+          </div>
+          <div class="ms-subtab-switch">
+            <button type="button" class="ms-subtab-btn active" id="msSubTabCreate" onclick="msSwitchSubTab('create')">Create Material</button>
+            <button type="button" class="ms-subtab-btn" id="msSubTabDir" onclick="msSwitchSubTab('directory')">Materials Directory <span id="msDirNavCount" style="opacity:0.85; font-weight:600;"></span></button>
+          </div>
         </div>
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div id="ms-create-actions" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
           <div class="ms-view-switch">
             <button type="button" class="ms-view-btn active" data-ms-view="student" onclick="msSetView('student')">Student Copy</button>
             <button type="button" class="ms-view-btn" data-ms-view="markscheme" onclick="msSetView('markscheme')">Mark Scheme</button>
@@ -1897,9 +1931,13 @@
           <button class="btn btn-soft" id="ms-btn-save-pdf" type="button" onclick="msSavePdfToDrive()">Save PDF to Drive</button>
           <button class="btn btn-primary" type="button" onclick="msPrintPdf()">Print / Save PDF</button>
         </div>
+        <div id="ms-dir-actions" style="display:none; align-items:center; gap:8px; flex-wrap:wrap;">
+          <a id="msDirRootLink" href="https://drive.google.com/drive/folders/1ufMso580_PNrpCI4Yvgml7ug9nV-B7pw" target="_blank" rel="noopener" class="btn" style="text-decoration:none;">Open Drive Folder &#8599;</a>
+          <button class="btn btn-primary" id="msDirRefreshBtn" type="button" onclick="msDirLoad(true)">Refresh Directory</button>
+        </div>
       </header>
 
-      <div class="ms-studio-wrap">
+      <div class="ms-studio-wrap" id="ms-create-view">
         <aside class="ms-editor-pane">
           <div class="ms-ctx-box">
             <div class="ms-ctx-head">
@@ -2013,6 +2051,78 @@
 
         <section class="ms-preview-scroll">
           <div id="ms-a4-preview" class="ms-a4-sheet"></div>
+        </section>
+      </div>
+
+      <!-- Materials Directory Sub-View -->
+      <div class="content" id="ms-directory-view" style="display:none;">
+        <div class="kpi-grid">
+          <div class="kpi"><div class="kpi-label">Total Saved Files</div><div class="kpi-val" id="msDirKpiTotal">0</div><div class="kpi-sub" id="msDirScanMeta">Not scanned yet</div></div>
+          <div class="kpi"><div class="kpi-label">Study Notes</div><div class="kpi-val" id="msDirKpiNotes" style="color:#1D4ED8;">0</div><div class="kpi-sub">Notes folder</div></div>
+          <div class="kpi"><div class="kpi-label">Worksheets &amp; MS</div><div class="kpi-val" id="msDirKpiWs" style="color:#B45309;">0</div><div class="kpi-sub">Worksheets &amp; MS folder</div></div>
+          <div class="kpi"><div class="kpi-label">Combined Handouts</div><div class="kpi-val" id="msDirKpiComb" style="color:#6D28D9;">0</div><div class="kpi-sub">Combined folder</div></div>
+        </div>
+
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Saved Teaching Materials (<span id="msDirShowingCount">0</span>)</h2>
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <div class="tabs">
+                <button class="tab active" data-mstype="ALL" onclick="msDirSetTypeFilter('ALL', this)">All</button>
+                <button class="tab" data-mstype="Notes" onclick="msDirSetTypeFilter('Notes', this)">Notes</button>
+                <button class="tab" data-mstype="Worksheets & MS" onclick="msDirSetTypeFilter('Worksheets & MS', this)">Worksheets &amp; MS</button>
+                <button class="tab" data-mstype="Combined" onclick="msDirSetTypeFilter('Combined', this)">Combined</button>
+              </div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="controls-row" style="margin-bottom:12px;">
+              <div class="field" style="flex:2; min-width:200px;">
+                <label for="msDirSearch">Search (Student, Topic, Filename, Description)</label>
+                <input id="msDirSearch" type="text" placeholder="e.g. Vincent, S1.5, Ideal gases..." oninput="msDirRender()" />
+              </div>
+              <div class="field" style="max-width:210px;">
+                <label for="msDirCurrFilter">Curriculum / Subject</label>
+                <select id="msDirCurrFilter" onchange="msDirRender()">
+                  <option value="">All Curricula</option>
+                </select>
+              </div>
+              <div class="field" style="max-width:185px;">
+                <label for="msDirStudentFilter">Student</label>
+                <select id="msDirStudentFilter" onchange="msDirRender()">
+                  <option value="">All Students</option>
+                </select>
+              </div>
+              <div class="field" style="max-width:165px;">
+                <label for="msDirSortSelect">Sort By</label>
+                <select id="msDirSortSelect" onchange="msDirRender()">
+                  <option value="newest">Newest Date</option>
+                  <option value="oldest">Oldest Date</option>
+                  <option value="student_az">Student A–Z</option>
+                  <option value="topic_az">Topic A–Z</option>
+                </select>
+              </div>
+              <button class="btn btn-sm" type="button" onclick="msDirClearFilters()">Reset</button>
+            </div>
+
+            <div class="table-wrap" style="max-height:520px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:104px;">Date</th>
+                    <th style="width:130px;">Student</th>
+                    <th style="width:175px;">Curriculum / Subject</th>
+                    <th style="width:132px;">Type</th>
+                    <th>Topic / File</th>
+                    <th style="width:215px; text-align:right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="msDirTbody">
+                  <tr><td colspan="6" style="text-align:center; padding:26px; color:#6B7280;">Switch to <strong>Materials Directory</strong> to load saved Drive files.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </section>
       </div>
     </div>
@@ -6221,6 +6331,9 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
           .withSuccessHandler((res) => {
             btn.disabled = false;
             btn.textContent = 'Save PDF to Drive';
+            if (res && res.entry && typeof msDirUpsertEntry === 'function') {
+              msDirUpsertEntry(res.entry);
+            }
             showToast(
               (res && res.message) || 'Saved PDF to Drive!',
               false,
@@ -6266,6 +6379,243 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         document.body.classList.remove('ms-printing');
         document.title = originalTitle;
       }, 600);
+    }
+
+    /* ==================== MATERIAL STUDIO: MATERIALS DIRECTORY ==================== */
+    const msDirState = {
+      subTab: 'create',
+      loaded: false,
+      loading: false,
+      items: [],
+      typeFilter: 'ALL',
+      rootFolderUrl: '',
+      scannedAt: ''
+    };
+
+    function msSwitchSubTab(tab) {
+      msDirState.subTab = tab === 'directory' ? 'directory' : 'create';
+      const isDir = msDirState.subTab === 'directory';
+      document.getElementById('msSubTabCreate').classList.toggle('active', !isDir);
+      document.getElementById('msSubTabDir').classList.toggle('active', isDir);
+      document.getElementById('ms-create-view').style.display = isDir ? 'none' : 'flex';
+      document.getElementById('ms-create-actions').style.display = isDir ? 'none' : 'flex';
+      document.getElementById('ms-directory-view').style.display = isDir ? 'block' : 'none';
+      document.getElementById('ms-dir-actions').style.display = isDir ? 'flex' : 'none';
+
+      if (isDir && !msDirState.loaded && !msDirState.loading) {
+        msDirLoad(false);
+      } else if (isDir) {
+        msDirRender();
+      }
+    }
+
+    function msDirLoad(forceRefresh) {
+      if (msDirState.loading) return;
+      msDirState.loading = true;
+      const btn = document.getElementById('msDirRefreshBtn');
+      const tbody = document.getElementById('msDirTbody');
+      if (btn) { btn.disabled = true; btn.textContent = 'Scanning Drive...'; }
+      if (tbody && (!msDirState.loaded || forceRefresh)) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:28px; color:#6B7280;">Scanning Teaching Materials folder in Google Drive...</td></tr>';
+      }
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          msDirState.loading = false;
+          msDirState.loaded = true;
+          if (btn) { btn.disabled = false; btn.textContent = 'Refresh Directory'; }
+          msDirState.items = (res && Array.isArray(res.items)) ? res.items : [];
+          msDirState.rootFolderUrl = (res && res.rootFolderUrl) || '';
+          msDirState.scannedAt = (res && res.scannedAt) || '';
+
+          const rootLink = document.getElementById('msDirRootLink');
+          if (rootLink && msDirState.rootFolderUrl) rootLink.href = msDirState.rootFolderUrl;
+          const metaEl = document.getElementById('msDirScanMeta');
+          if (metaEl) {
+            metaEl.textContent = (res && res.fromCache ? 'Cached · ' : 'Scanned ') + (msDirState.scannedAt || '');
+          }
+
+          msDirPopulateDropdowns();
+          msDirRender();
+          if (forceRefresh) showToast(`Directory refreshed: ${msDirState.items.length} file(s).`);
+        })
+        .withFailureHandler((err) => {
+          msDirState.loading = false;
+          if (btn) { btn.disabled = false; btn.textContent = 'Refresh Directory'; }
+          const msg = (err && err.message) || 'Failed to scan Teaching Materials folder.';
+          if (tbody) tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:#B91C1C;">${escapeHtml(msg)}</td></tr>`;
+          showToast(msg, true);
+        })
+        .listSavedMaterials(Boolean(forceRefresh));
+    }
+
+    function msDirUpsertEntry(entry) {
+      if (!entry || !entry.id) return;
+      const idx = msDirState.items.findIndex((x) => x.id === entry.id);
+      if (idx > -1) msDirState.items[idx] = entry;
+      else msDirState.items.unshift(entry);
+      msDirPopulateDropdowns();
+      msDirRender();
+    }
+
+    function msDirPopulateDropdowns() {
+      const currSel = document.getElementById('msDirCurrFilter');
+      const stuSel = document.getElementById('msDirStudentFilter');
+      if (currSel) {
+        const prev = currSel.value;
+        const set = new Set();
+        msDirState.items.forEach((it) => { if (it.curriculum) set.add(it.curriculum); });
+        const sorted = Array.from(set).sort();
+        currSel.innerHTML = '<option value="">All Curricula (' + sorted.length + ')</option>' +
+          sorted.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        if (sorted.includes(prev)) currSel.value = prev;
+      }
+      if (stuSel) {
+        const prev = stuSel.value;
+        const set = new Set();
+        msDirState.items.forEach((it) => { if (it.student) set.add(it.student); });
+        const sorted = Array.from(set).sort((a, b) => {
+          if (a === 'General') return 1;
+          if (b === 'General') return -1;
+          return a.localeCompare(b);
+        });
+        stuSel.innerHTML = '<option value="">All Students (' + sorted.length + ')</option>' +
+          sorted.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+        if (sorted.includes(prev)) stuSel.value = prev;
+      }
+    }
+
+    function msDirSetTypeFilter(typeVal, btnEl) {
+      msDirState.typeFilter = typeVal || 'ALL';
+      document.querySelectorAll('#ms-directory-view .tab[data-mstype]').forEach((b) => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      msDirRender();
+    }
+
+    function msDirClearFilters() {
+      const q = document.getElementById('msDirSearch');
+      const c = document.getElementById('msDirCurrFilter');
+      const s = document.getElementById('msDirStudentFilter');
+      const o = document.getElementById('msDirSortSelect');
+      if (q) q.value = '';
+      if (c) c.value = '';
+      if (s) s.value = '';
+      if (o) o.value = 'newest';
+      msDirState.typeFilter = 'ALL';
+      document.querySelectorAll('#ms-directory-view .tab[data-mstype]').forEach((b) => {
+        b.classList.toggle('active', b.getAttribute('data-mstype') === 'ALL');
+      });
+      msDirRender();
+    }
+
+    function msDirRender() {
+      const all = msDirState.items || [];
+      const notesCnt = all.filter((x) => x.type === 'Notes').length;
+      const wsCnt = all.filter((x) => x.type === 'Worksheets & MS').length;
+      const combCnt = all.filter((x) => x.type === 'Combined').length;
+
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setTxt('msDirKpiTotal', all.length);
+      setTxt('msDirKpiNotes', notesCnt);
+      setTxt('msDirKpiWs', wsCnt);
+      setTxt('msDirKpiComb', combCnt);
+      setTxt('msDirNavCount', all.length > 0 ? `(${all.length})` : '');
+
+      const q = (document.getElementById('msDirSearch')?.value || '').trim().toLowerCase();
+      const currF = document.getElementById('msDirCurrFilter')?.value || '';
+      const stuF = document.getElementById('msDirStudentFilter')?.value || '';
+      const sortBy = document.getElementById('msDirSortSelect')?.value || 'newest';
+
+      let filtered = all.filter((it) => {
+        if (msDirState.typeFilter !== 'ALL' && it.type !== msDirState.typeFilter) return false;
+        if (currF && it.curriculum !== currF) return false;
+        if (stuF && it.student !== stuF) return false;
+        if (q) {
+          const hay = [it.student, it.topic, it.name, it.description, it.curriculum, it.folderPath].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      filtered = filtered.slice().sort((a, b) => {
+        if (sortBy === 'oldest') return (a.date || '').localeCompare(b.date || '') || (a.name || '').localeCompare(b.name || '');
+        if (sortBy === 'student_az') return (a.student || '').localeCompare(b.student || '') || (b.date || '').localeCompare(a.date || '');
+        if (sortBy === 'topic_az') return (a.topic || '').localeCompare(b.topic || '') || (b.date || '').localeCompare(a.date || '');
+        return (b.date || '').localeCompare(a.date || '') || (b.lastUpdated || '').localeCompare(a.lastUpdated || '');
+      });
+
+      setTxt('msDirShowingCount', filtered.length === all.length ? `${all.length}` : `${filtered.length} / ${all.length}`);
+
+      const tbody = document.getElementById('msDirTbody');
+      if (!tbody) return;
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:26px; color:#6B7280;">No saved materials match your current filters.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((it) => {
+        const typeCls = it.type === 'Notes'
+          ? 'badge-type-notes'
+          : (it.type === 'Worksheets & MS' ? 'badge-type-ws' : 'badge-type-comb');
+        const testTag = it.isTest ? ' <span class="badge badge-test-sent" style="font-size:10px; padding:1px 6px;">TEST</span>' : '';
+        const safeUrl = (it.url || '').replace(/'/g, "\\'");
+        const safeId = (it.id || '').replace(/'/g, "\\'");
+        const safeName = (it.name || '').replace(/'/g, "\\'");
+        const isTestBlocked = (typeof hubState !== 'undefined' && hubState.testMode && !it.isTest);
+        const trashTitle = isTestBlocked ? 'Blocked in Test Mode (production file)' : 'Move file to Drive Trash';
+
+        return `
+          <tr>
+            <td style="font-family:ui-monospace,Consolas,monospace; font-size:12px; white-space:nowrap;">${escapeHtml(it.date || '—')}</td>
+            <td><span style="font-weight:${it.student && it.student !== 'General' ? '700' : '500'}; color:${it.student && it.student !== 'General' ? '#18181B' : '#6B7280'};">${escapeHtml(it.student || 'General')}</span></td>
+            <td>
+              <div style="font-size:12.5px; font-weight:600;">${escapeHtml(it.curriculum || '—')}</div>
+              <div style="font-size:11px; color:#6B7280;" title="${escapeHtml(it.folderPath || '')}">${escapeHtml(it.folderName || '')}</div>
+            </td>
+            <td><span class="badge ${typeCls}">${escapeHtml(it.type || 'Combined')}</span>${testTag}</td>
+            <td>
+              <div style="font-weight:600; font-size:13px;">${escapeHtml(it.topic || it.name)}</div>
+              <div style="font-size:11.5px; color:#6B7280; word-break:break-all;">${escapeHtml(it.name)}</div>
+            </td>
+            <td style="text-align:right; white-space:nowrap;">
+              <a class="btn btn-sm btn-soft" href="${escapeHtml(it.url)}" target="_blank" rel="noopener" style="text-decoration:none;">Open &#8599;</a>
+              <button class="btn btn-sm" type="button" onclick="msDirCopyLink('${safeUrl}')" title="Copy Drive link">Copy</button>
+              <a class="btn btn-sm" href="${escapeHtml(it.folderUrl || it.url)}" target="_blank" rel="noopener" style="text-decoration:none;" title="Open containing folder">Folder</a>
+              <button class="btn-icon-danger" type="button" onclick="msDirTrashUi('${safeId}', '${safeName}', ${it.isTest ? 'true' : 'false'})" title="${escapeHtml(trashTitle)}" style="${isTestBlocked ? 'opacity:0.4;' : ''}">&#128465;</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function msDirCopyLink(url) {
+      if (!url) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => showToast('Copied Drive link to clipboard!')).catch(() => showToast('Could not copy link.', true));
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = url; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast('Copied Drive link to clipboard!'); } catch (e) { showToast('Could not copy link.', true); }
+        document.body.removeChild(ta);
+      }
+    }
+
+    function msDirTrashUi(fileId, fileName, isTestFile) {
+      if (typeof hubState !== 'undefined' && hubState.testMode && !isTestFile) {
+        showToast('Test Mode ON: only [TEST]_ files can be moved to Trash. Turn OFF Test Mode to delete production files.', true);
+        return;
+      }
+      if (!confirm(`Move "${fileName}" to Google Drive Trash?`)) return;
+      google.script.run
+        .withSuccessHandler((res) => {
+          msDirState.items = msDirState.items.filter((x) => x.id !== fileId);
+          msDirPopulateDropdowns();
+          msDirRender();
+          showToast((res && res.message) || 'Moved file to Drive Trash.');
+        })
+        .withFailureHandler((err) => showToast((err && err.message) || 'Failed to move file to Trash.', true))
+        .trashSavedMaterial(fileId);
     }
 
     /* ==================== TAB 00 LOGIC (HUB SETTINGS, TEST MODE, STAFF DIRECTORY & CC PICKER) ==================== */
@@ -6336,6 +6686,10 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         .withSuccessHandler((res) => {
           hubState.testMode = Boolean(res.testMode);
           applyTestModeUi();
+          if (typeof msDirState !== 'undefined') {
+            msDirState.loaded = false;
+            if (msDirState.subTab === 'directory') msDirLoad(true);
+          }
           showToast(res.message || (hubState.testMode ? 'Test Mode ON' : 'Test Mode OFF'));
         })
         .withFailureHandler((err) => showToast((err && err.message) || 'Failed to toggle Test Mode.', true))
