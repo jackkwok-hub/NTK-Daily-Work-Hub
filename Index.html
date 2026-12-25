@@ -848,11 +848,11 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding: 3px 8px;
+      padding: 4px 9px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: #fff;
-      font-size: 11.5px;
+      font-size: 12px;
       font-weight: 600;
       color: #374151;
       cursor: pointer;
@@ -894,6 +894,57 @@
     .exp-target-inp { width: 72px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 5px; font-size: 12px; text-align: right; font-family: inherit; }
     .exp-reach-ok { color: #047857; font-weight: 700; }
     .exp-reach-low { color: #B91C1C; font-weight: 700; }
+    /* Multi-select filter dropdown */
+    .exp-ms { position: relative; }
+    .exp-ms-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: #fff;
+      font-size: 12px;
+      color: #18181B;
+      cursor: pointer;
+      text-align: left;
+    }
+    .exp-ms-btn.has-val { border-color: var(--ntk-red); background: var(--ntk-red-soft); color: var(--ntk-red-dark); font-weight: 600; }
+    .exp-ms-btn-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .exp-ms-menu {
+      display: none;
+      position: absolute;
+      top: calc(100% + 3px);
+      left: 0;
+      right: 0;
+      z-index: 60;
+      background: #fff;
+      border: 1px solid #D1D5DB;
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.14);
+      padding: 7px;
+      min-width: 210px;
+    }
+    .exp-ms-menu.open { display: block; }
+    .exp-ms-list { max-height: 185px; overflow-y: auto; margin-top: 5px; display: flex; flex-direction: column; gap: 2px; }
+    .exp-ms-opt { display: flex; align-items: center; gap: 6px; padding: 4px 5px; border-radius: 5px; font-size: 12px; cursor: pointer; }
+    .exp-ms-opt:hover { background: #F3F4F6; }
+    .exp-ms-opt input { width: auto; margin: 0; }
+    .exp-active-bar {
+      display: none;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+      background: #FDF2F4;
+      border: 1px solid #F3C6CF;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+    .exp-active-bar.show { display: flex; }
 
     @page { size: A4 portrait; margin: 12mm 12mm 16mm 12mm; }
     @media print {
@@ -914,7 +965,7 @@
       <div class="brand-text">
         <div class="brand-title">Daily Work Hub</div>
         <div class="brand-sub">NTK Academic Group</div>
-        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.37</div>
+        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.38</div>
       </div>
     </div>
     <nav class="nav" id="sidebarNav">
@@ -2257,7 +2308,7 @@
               <button class="btn btn-soft btn-sm" style="padding:3px 7px; font-size:11px;" type="button" onclick="expApplyPreset('latest')">Latest</button>
               <button class="btn btn-soft btn-sm" style="padding:3px 7px; font-size:11px;" type="button" onclick="expApplyPreset('last3')">Last 3M</button>
             </div>
-            <div class="exp-month-chips" id="expSourceMonthChips" style="max-height:130px; margin-bottom:8px;">
+            <div class="exp-month-chips" id="expSourceMonthChips" style="max-height:240px; margin-bottom:8px;">
               <span style="font-size:11.5px; color:#6B7280;">Loading months...</span>
             </div>
             <button class="btn btn-primary" id="expLoadBtn" type="button" style="width:100%; padding:7px 10px; font-size:12.5px;" onclick="expLoadSelectedMonths()">Load Selected Months</button>
@@ -2265,7 +2316,7 @@
 
           <div class="exp-left-section">
             <div class="exp-left-title">
-              <span>2. Search &amp; Filters</span>
+              <span>2. Search &amp; Multi-Select Filters</span>
               <button class="btn btn-sm" type="button" style="padding:1px 6px; font-size:10.5px;" onclick="expClearCohortFilters()">Reset</button>
             </div>
             <div class="field">
@@ -2290,46 +2341,32 @@
               </div>
             </div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-              <div class="field">
-                <label for="expFSystem">System</label>
-                <select id="expFSystem" onchange="expOnFilterChanged()"><option value="">All</option></select>
-              </div>
-              <div class="field">
-                <label for="expFType">Type</label>
-                <select id="expFType" onchange="expOnFilterChanged()"><option value="">All</option></select>
-              </div>
-            </div>
-            <div class="field">
-              <label for="expFSchool">School</label>
-              <select id="expFSchool" onchange="expOnFilterChanged()"><option value="">All Schools</option></select>
+              <div class="field"><label>System</label><div class="exp-ms" id="expMs_sys"></div></div>
+              <div class="field"><label>Level</label><div class="exp-ms" id="expMs_lvl"></div></div>
             </div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-              <div class="field">
-                <label for="expFGrade">Grade</label>
-                <select id="expFGrade" onchange="expOnFilterChanged()"><option value="">All</option></select>
-              </div>
-              <div class="field">
-                <label for="expFHandled">Handled By</label>
-                <select id="expFHandled" onchange="expOnFilterChanged()"><option value="">All ES</option></select>
-              </div>
+              <div class="field"><label>Subject</label><div class="exp-ms" id="expMs_sub"></div></div>
+              <div class="field"><label>Type</label><div class="exp-ms" id="expMs_tp"></div></div>
             </div>
-            <div class="field" style="margin-bottom:0;">
-              <label for="expFTeacher">Teacher</label>
-              <select id="expFTeacher" onchange="expOnFilterChanged()"><option value="">All Teachers</option></select>
+            <div class="field"><label>School</label><div class="exp-ms" id="expMs_sch"></div></div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+              <div class="field"><label>Grade</label><div class="exp-ms" id="expMs_grd"></div></div>
+              <div class="field"><label>Handled By</label><div class="exp-ms" id="expMs_hb"></div></div>
             </div>
+            <div class="field" style="margin-bottom:0;"><label>Teacher</label><div class="exp-ms" id="expMs_tc"></div></div>
           </div>
 
           <details style="margin-bottom:4px;">
             <summary style="font-size:11.5px; font-weight:700; color:#1E3A8A; cursor:pointer; user-select:none; margin-bottom:6px;">3. "Not Yet Enrolled In" Comparison</summary>
             <div class="field" style="margin-top:6px;">
               <label for="expCohortStatusMode">Cohort Filter</label>
-              <select id="expCohortStatusMode" onchange="expRenderCohort()">
+              <select id="expCohortStatusMode" onchange="expOnFilterChanged()">
                 <option value="ALL">Show All Matching</option>
                 <option value="POTENTIAL">Not Yet Enrolled in Comparison</option>
                 <option value="RETURNED">Already Returned</option>
               </select>
             </div>
-            <div class="exp-month-chips" id="expCmpMonthChips" style="max-height:95px; margin-bottom:6px;"></div>
+            <div class="exp-month-chips" id="expCmpMonthChips" style="max-height:160px; margin-bottom:6px;"></div>
             <div style="display:flex; gap:6px;">
               <button class="btn btn-soft btn-sm" id="expLoadCmpBtn" type="button" style="flex:1;" onclick="expLoadComparisonMonths()">Load Comparison</button>
               <button class="btn btn-sm" type="button" onclick="expClearCmpMonths()">Clear</button>
@@ -2339,6 +2376,8 @@
 
         <!-- RIGHT PANEL: DEDICATED DATA, CHARTS & EXECUTIVE REPORTS -->
         <section class="exp-right-pane">
+          <div class="exp-active-bar" id="expActiveFilterBar"></div>
+
           <!-- VIEW 1: COHORT FINDER -->
           <div id="exp-view-cohort">
             <section class="card" style="margin-bottom:0;">
@@ -2351,7 +2390,7 @@
                 </div>
               </div>
               <div class="card-body">
-                <div class="table-wrap" style="max-height:calc(100vh - 185px);">
+                <div class="table-wrap" style="max-height:calc(100vh - 195px);">
                   <table>
                     <thead>
                       <tr>
@@ -2361,16 +2400,14 @@
                         <th class="exp-sortable" onclick="expSortCohort('grd')">Grade</th>
                         <th>Brd</th>
                         <th>Matched Courses / Bills</th>
-                        <th class="exp-sortable" onclick="expSortCohort('paid')" style="text-align:right;">Paid ($)</th>
-                        <th class="exp-sortable" onclick="expSortCohort('os')" style="text-align:right;">OS ($)</th>
-                        <th class="exp-sortable" onclick="expSortCohort('total')" style="text-align:right;">Total ($)</th>
+                        <th class="exp-sortable" onclick="expSortCohort('paid')" style="text-align:right;">Paid / Sales ($)</th>
                         <th>ES</th>
                         <th>Sibling</th>
                         <th class="exp-sortable" onclick="expSortCohort('status')">Status</th>
                       </tr>
                     </thead>
                     <tbody id="expCohortTbody">
-                      <tr><td colspan="12" style="text-align:center; padding:26px; color:#6B7280;">Select month(s) in the left panel (supports <strong>Shift+Click</strong>) and click <strong>Load Selected Months</strong>.</td></tr>
+                      <tr><td colspan="10" style="text-align:center; padding:26px; color:#6B7280;">Select month(s) in the left panel (supports <strong>Shift+Click</strong>) and click <strong>Load Selected Months</strong>.</td></tr>
                     </tbody>
                   </table>
                 </div>
@@ -2380,14 +2417,12 @@
 
           <!-- VIEW 2: GROUP SUMMARY -->
           <div id="exp-view-summary" style="display:none;">
-            <div class="kpi-grid" style="grid-template-columns: repeat(7, minmax(0, 1fr)); margin-bottom:14px;">
-              <div class="kpi"><div class="kpi-label">Students</div><div class="kpi-val" id="expKpiStu">0</div></div>
-              <div class="kpi"><div class="kpi-label">Courses</div><div class="kpi-val" id="expKpiCourses">0</div></div>
-              <div class="kpi"><div class="kpi-label">Paid ($)</div><div class="kpi-val" id="expKpiPaid" style="color:#047857;">$0</div></div>
-              <div class="kpi"><div class="kpi-label">OS ($)</div><div class="kpi-val" id="expKpiOs" style="color:#B45309;">$0</div></div>
-              <div class="kpi"><div class="kpi-label">Total Sales</div><div class="kpi-val" id="expKpiTotal">$0</div></div>
-              <div class="kpi"><div class="kpi-label">Paid %</div><div class="kpi-val" id="expKpiPaidPct">0%</div></div>
-              <div class="kpi"><div class="kpi-label">Avg / Stu</div><div class="kpi-val" id="expKpiAvg">$0</div></div>
+            <div class="kpi-grid" style="grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom:14px;">
+              <div class="kpi"><div class="kpi-label">Unique Students</div><div class="kpi-val" id="expKpiStu">0</div></div>
+              <div class="kpi"><div class="kpi-label">Courses / Bills</div><div class="kpi-val" id="expKpiCourses">0</div></div>
+              <div class="kpi"><div class="kpi-label">Total Sales / Paid ($)</div><div class="kpi-val" id="expKpiPaid" style="color:#047857;">$0</div></div>
+              <div class="kpi"><div class="kpi-label">Avg / Student ($)</div><div class="kpi-val" id="expKpiAvg">$0</div></div>
+              <div class="kpi"><div class="kpi-label">Avg / Course ($)</div><div class="kpi-val" id="expKpiAvgCourse">$0</div></div>
             </div>
 
             <section class="card">
@@ -2397,6 +2432,7 @@
                   <select id="expGroupBy" onchange="expRenderSummary()" style="padding:5px 9px; border:1px solid var(--border); border-radius:7px; font-size:12.5px; font-weight:600;">
                     <option value="sch">School</option>
                     <option value="sys">System</option>
+                    <option value="lvl">Level</option>
                     <option value="sub">Subject</option>
                     <option value="tp">Course Type (CO / PL-W / CO-PLW / PG)</option>
                     <option value="tc">Teacher</option>
@@ -2404,11 +2440,6 @@
                     <option value="brd">Boarding vs. Day</option>
                     <option value="rw">Reward Name</option>
                     <option value="hb">Handled By</option>
-                  </select>
-                  <select id="expSumPayStatus" onchange="expRenderSummary()" style="padding:5px 9px; border:1px solid var(--border); border-radius:7px; font-size:12px;">
-                    <option value="">All Payments</option>
-                    <option value="PAID">Paid Only</option>
-                    <option value="OS">Has Outstanding</option>
                   </select>
                   <select id="expChartType" onchange="expRenderSummary()" style="padding:5px 9px; border:1px solid var(--border); border-radius:7px; font-size:12px;">
                     <option value="bar">Horizontal Bar (Top 15)</option>
@@ -2440,15 +2471,13 @@
                         <th class="exp-sortable" onclick="expSortSummary('group')">Group Name</th>
                         <th class="exp-sortable" onclick="expSortSummary('students')" style="text-align:right;">Students</th>
                         <th class="exp-sortable" onclick="expSortSummary('courses')" style="text-align:right;">Courses</th>
-                        <th class="exp-sortable" onclick="expSortSummary('paid')" style="text-align:right;">Paid ($)</th>
-                        <th class="exp-sortable" onclick="expSortSummary('os')" style="text-align:right;">OS ($)</th>
-                        <th class="exp-sortable" onclick="expSortSummary('total')" style="text-align:right;">Total Sales ($)</th>
-                        <th class="exp-sortable" onclick="expSortSummary('pct')" style="text-align:right;">% Total</th>
-                        <th class="exp-sortable" onclick="expSortSummary('avg')" style="text-align:right;">Avg / Stu ($)</th>
+                        <th class="exp-sortable" onclick="expSortSummary('paid')" style="text-align:right;">Sales / Paid ($)</th>
+                        <th class="exp-sortable" onclick="expSortSummary('pct')" style="text-align:right;">% of Total</th>
+                        <th class="exp-sortable" onclick="expSortSummary('avg')" style="text-align:right;">Avg / Student ($)</th>
                       </tr>
                     </thead>
                     <tbody id="expSummaryTbody">
-                      <tr><td colspan="8" style="text-align:center; padding:24px; color:#6B7280;">Load month(s) in the left panel to view dynamic sales breakdown.</td></tr>
+                      <tr><td colspan="6" style="text-align:center; padding:24px; color:#6B7280;">Load month(s) in the left panel to view dynamic sales breakdown.</td></tr>
                     </tbody>
                   </table>
                 </div>
@@ -7769,13 +7798,25 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       lastCmpClickIdx: -1,
       cacheByMonth: {},
       targets: { growthPct: 8, schoolTargets: {}, coTargets: {}, mgmtTargets: {} },
-      cohortSort: { col: 'total', dir: 'desc' },
-      summarySort: { col: 'total', dir: 'desc' },
+      multiOptions: { sys: [], lvl: [], sub: [], tp: [], sch: [], grd: [], tc: [], hb: [] },
+      multiFilters: { sys: new Set(), lvl: new Set(), sub: new Set(), tp: new Set(), sch: new Set(), grd: new Set(), tc: new Set(), hb: new Set() },
+      openMsField: null,
+      cohortSort: { col: 'paid', dir: 'desc' },
+      summarySort: { col: 'paid', dir: 'desc' },
       lastCohortRows: [],
       lastSummaryRows: [],
       lastExecExport: { title: 'Executive Report', headers: [], rows: [], copyText: '' },
       chartInstance: null
     };
+
+    const EXP_MS_LABELS = { sys: 'System', lvl: 'Level', sub: 'Subject', tp: 'Type', sch: 'School', grd: 'Grade', tc: 'Teacher', hb: 'Handled By' };
+
+    document.addEventListener('click', (evt) => {
+      if (expState.openMsField && !evt.target.closest('.exp-ms')) {
+        expState.openMsField = null;
+        document.querySelectorAll('.exp-ms-menu.open').forEach((m) => m.classList.remove('open'));
+      }
+    });
 
     function expInitUi() {
       if (expState.initialized) return;
@@ -7978,41 +8019,179 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
 
     function expPopulateFilterDropdowns() {
       const recs = expGetSourceRecords();
-      const fill = (id, vals, allLabel) => {
-        const sel = document.getElementById(id);
-        if (!sel) return;
-        const prev = sel.value;
-        const sorted = Array.from(vals).filter(Boolean).sort();
-        sel.innerHTML = `<option value="">${allLabel}</option>` + sorted.map((v) => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
-        if (sorted.includes(prev)) sel.value = prev;
-      };
-      const sys = new Set(), tp = new Set(), sch = new Set(), grd = new Set(), tc = new Set(), hb = new Set();
+      const sets = { sys: new Set(), lvl: new Set(), sub: new Set(), tp: new Set(), sch: new Set(), grd: new Set(), tc: new Set(), hb: new Set() };
       recs.forEach((r) => {
-        if (r.sys) sys.add(r.sys);
-        if (r.tp) tp.add(r.tp);
-        if (r.sch) sch.add(r.sch);
-        if (r.grd) grd.add(r.grd);
-        (r.tcs || []).forEach((t) => tc.add(t));
-        if (r.hb) hb.add(r.hb);
+        if (r.sys) sets.sys.add(r.sys);
+        if (r.lvl) sets.lvl.add(r.lvl);
+        if (r.sub) sets.sub.add(r.sub);
+        if (r.tp) sets.tp.add(r.tp);
+        if (r.sch) sets.sch.add(r.sch);
+        if (r.grd) sets.grd.add(r.grd);
+        (r.tcs || []).forEach((t) => sets.tc.add(t));
+        if (r.hb) sets.hb.add(r.hb);
       });
-      fill('expFSystem', sys, 'All Systems');
-      fill('expFType', tp, 'All Types');
-      fill('expFSchool', sch, 'All Schools');
-      fill('expFGrade', grd, 'All Grades');
-      fill('expFTeacher', tc, 'All Teachers');
-      fill('expFHandled', hb, 'All ES');
-      fill('expSumSystem', sys, 'All');
-      fill('expSumType', tp, 'All');
+      Object.keys(sets).forEach((k) => {
+        expState.multiOptions[k] = Array.from(sets[k]).sort();
+        const valid = sets[k];
+        Array.from(expState.multiFilters[k]).forEach((v) => { if (!valid.has(v)) expState.multiFilters[k].delete(v); });
+        expRenderMultiSelect(k);
+      });
+    }
+
+    function expRenderMultiSelect(field) {
+      const wrap = document.getElementById('expMs_' + field);
+      if (!wrap) return;
+      const opts = expState.multiOptions[field] || [];
+      const sel = expState.multiFilters[field];
+      const selArr = Array.from(sel);
+      const isOpen = expState.openMsField === field;
+
+      let btnLabel = 'All';
+      if (selArr.length === 1) btnLabel = selArr[0];
+      else if (selArr.length === 2) btnLabel = selArr.join(', ');
+      else if (selArr.length > 2) btnLabel = `${selArr.slice(0, 2).join(', ')} +${selArr.length - 2}`;
+
+      const showSearch = opts.length > 8;
+      const safeF = field;
+      wrap.innerHTML = `
+        <button type="button" class="exp-ms-btn ${selArr.length > 0 ? 'has-val' : ''}" onclick="expToggleMsMenu('${safeF}', event)" title="${escapeHtml(selArr.join(', ') || 'All')}">
+          <span class="exp-ms-btn-txt">${escapeHtml(btnLabel)}</span>
+          <span style="font-size:10px; opacity:0.7;">&#9662;</span>
+        </button>
+        <div class="exp-ms-menu ${isOpen ? 'open' : ''}" id="expMsMenu_${safeF}">
+          ${showSearch ? `<input type="text" placeholder="Search ${escapeHtml(EXP_MS_LABELS[safeF])}..." oninput="expFilterMsOptions('${safeF}', this.value)" style="width:100%; padding:5px 7px; border:1px solid var(--border); border-radius:6px; font-size:12px; margin-bottom:5px;" />` : ''}
+          <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:4px;">
+            <span style="color:#6B7280;">${selArr.length} selected</span>
+            <span><a href="javascript:void(0)" onclick="expClearMsField('${safeF}')" style="color:#A60B2B; font-weight:600; text-decoration:none;">Clear</a></span>
+          </div>
+          <div class="exp-ms-list" id="expMsList_${safeF}">
+            ${opts.map((v) => {
+              const checked = sel.has(v) ? 'checked' : '';
+              const safeV = v.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+              return `<label class="exp-ms-opt" data-opt="${escapeHtml(v.toLowerCase())}"><input type="checkbox" ${checked} onchange="expToggleMsVal('${safeF}', '${safeV}', this.checked)" /><span>${escapeHtml(v)}</span></label>`;
+            }).join('') || '<div style="font-size:11.5px; color:#9CA3AF; padding:4px;">Load months first</div>'}
+          </div>
+        </div>`;
+    }
+
+    function expToggleMsMenu(field, evt) {
+      if (evt) evt.stopPropagation();
+      const next = expState.openMsField === field ? null : field;
+      expState.openMsField = next;
+      document.querySelectorAll('.exp-ms-menu.open').forEach((m) => m.classList.remove('open'));
+      if (next) {
+        const menu = document.getElementById('expMsMenu_' + next);
+        if (menu) menu.classList.add('open');
+      }
+    }
+
+    function expFilterMsOptions(field, q) {
+      const list = document.getElementById('expMsList_' + field);
+      if (!list) return;
+      const term = String(q || '').trim().toLowerCase();
+      list.querySelectorAll('.exp-ms-opt').forEach((el) => {
+        const txt = el.getAttribute('data-opt') || '';
+        el.style.display = (!term || txt.includes(term)) ? 'flex' : 'none';
+      });
+    }
+
+    function expToggleMsVal(field, val, checked) {
+      if (checked) expState.multiFilters[field].add(val);
+      else expState.multiFilters[field].delete(val);
+      expRenderMultiSelect(field);
+      expOnFilterChanged();
+    }
+
+    function expClearMsField(field) {
+      expState.multiFilters[field].clear();
+      expRenderMultiSelect(field);
+      expOnFilterChanged();
     }
 
     function expClearCohortFilters() {
-      ['expKeywordInput', 'expFSystem', 'expFType', 'expFBoarding', 'expFSchool', 'expFGrade', 'expFTeacher', 'expFHandled'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.value = '';
-      });
+      const kw = document.getElementById('expKeywordInput');
+      const brd = document.getElementById('expFBoarding');
       const modeEl = document.getElementById('expCohortStatusMode');
+      if (kw) kw.value = '';
+      if (brd) brd.value = '';
       if (modeEl) modeEl.value = 'ALL';
-      expRenderCohort();
+      Object.keys(expState.multiFilters).forEach((k) => {
+        expState.multiFilters[k].clear();
+        expRenderMultiSelect(k);
+      });
+      expOnFilterChanged();
+    }
+
+    function expRenderActiveFilterBar() {
+      const bar = document.getElementById('expActiveFilterBar');
+      if (!bar) return;
+      const chips = [];
+      const kw = (document.getElementById('expKeywordInput')?.value || '').trim();
+      const brd = document.getElementById('expFBoarding')?.value || '';
+      const statusMode = document.getElementById('expCohortStatusMode')?.value || 'ALL';
+
+      if (kw) chips.push(`<span class="cc-chip">Keyword: ${escapeHtml(kw)}<button class="cc-chip-x" type="button" onclick="document.getElementById('expKeywordInput').value=''; expOnFilterChanged();">&times;</button></span>`);
+      if (brd) chips.push(`<span class="cc-chip">Boarding: ${escapeHtml(brd)}<button class="cc-chip-x" type="button" onclick="document.getElementById('expFBoarding').value=''; expOnFilterChanged();">&times;</button></span>`);
+      if (statusMode !== 'ALL' && expState.selectedCmpMonths.size > 0) {
+        chips.push(`<span class="cc-chip">Cohort: ${statusMode === 'POTENTIAL' ? 'Not Yet Enrolled' : 'Already Returned'}<button class="cc-chip-x" type="button" onclick="document.getElementById('expCohortStatusMode').value='ALL'; expOnFilterChanged();">&times;</button></span>`);
+      }
+      Object.keys(expState.multiFilters).forEach((k) => {
+        const arr = Array.from(expState.multiFilters[k]);
+        if (arr.length > 0) {
+          const preview = arr.length <= 2 ? arr.join(', ') : `${arr.slice(0, 2).join(', ')} +${arr.length - 2}`;
+          chips.push(`<span class="cc-chip">${escapeHtml(EXP_MS_LABELS[k])}: ${escapeHtml(preview)}<button class="cc-chip-x" type="button" onclick="expClearMsField('${k}')">&times;</button></span>`);
+        }
+      });
+
+      if (chips.length === 0) {
+        bar.classList.remove('show');
+        bar.innerHTML = '';
+        return;
+      }
+      bar.classList.add('show');
+      bar.innerHTML = `<strong style="color:#850822;">Active Filters:</strong> ${chips.join('')} <button class="btn btn-sm" type="button" style="margin-left:auto; padding:2px 8px; font-size:11px;" onclick="expClearCohortFilters()">Clear All Filters</button>`;
+    }
+
+    function expGetFilteredRecords() {
+      expRenderActiveFilterBar();
+      const recs = expGetSourceRecords();
+      if (recs.length === 0) return [];
+
+      const kwRaw = (document.getElementById('expKeywordInput')?.value || '').trim();
+      const keywords = kwRaw.split(',').map((k) => k.trim().toLowerCase()).filter(Boolean);
+      const kwMode = document.getElementById('expKeywordMode')?.value || 'AND';
+      const fBrd = document.getElementById('expFBoarding')?.value || '';
+      const statusMode = document.getElementById('expCohortStatusMode')?.value || 'ALL';
+      const hasCmp = expState.selectedCmpMonths.size > 0;
+      const cmpSet = hasCmp ? expGetCmpStudentSet() : new Set();
+
+      const mf = expState.multiFilters;
+
+      return recs.filter((r) => {
+        if (fBrd && r.brd !== fBrd) return false;
+        if (mf.sys.size > 0 && !mf.sys.has(r.sys)) return false;
+        if (mf.lvl.size > 0 && !mf.lvl.has(r.lvl)) return false;
+        if (mf.sub.size > 0 && !mf.sub.has(r.sub)) return false;
+        if (mf.tp.size > 0 && !mf.tp.has(r.tp)) return false;
+        if (mf.sch.size > 0 && !mf.sch.has(r.sch)) return false;
+        if (mf.grd.size > 0 && !mf.grd.has(r.grd)) return false;
+        if (mf.hb.size > 0 && !mf.hb.has(r.hb)) return false;
+        if (mf.tc.size > 0 && !(r.tcs || []).some((t) => mf.tc.has(t))) return false;
+
+        if (keywords.length > 0) {
+          const hay = [r.bn, r.sub, r.lvl, r.sch, r.tc, r.rem, r.sn, r.sid, r.tp, r.rw, r.sys].join(' ').toLowerCase();
+          const ok = kwMode === 'OR' ? keywords.some((k) => hay.includes(k)) : keywords.every((k) => hay.includes(k));
+          if (!ok) return false;
+        }
+
+        if (hasCmp && statusMode !== 'ALL') {
+          const sKey = (r.sid || r.sn || '').toLowerCase();
+          const returned = cmpSet.has(sKey);
+          if (statusMode === 'POTENTIAL' && returned) return false;
+          if (statusMode === 'RETURNED' && !returned) return false;
+        }
+        return true;
+      });
     }
 
     function expFmtMoney(n) {
@@ -8032,84 +8211,55 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
     function expRenderCohort() {
       const tbody = document.getElementById('expCohortTbody');
       if (!tbody) return;
-      const recs = expGetSourceRecords();
-      if (recs.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="12" style="text-align:center; padding:26px; color:#6B7280;">Select one or more <code>YYYY-MM</code> months above and click <strong>Load Selected Months</strong>.</td></tr>';
+      const allSrc = expGetSourceRecords();
+      if (allSrc.length === 0) {
+        expRenderActiveFilterBar();
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:26px; color:#6B7280;">Select month(s) in the left panel (supports <strong>Shift+Click</strong>) and click <strong>Load Selected Months</strong>.</td></tr>';
         document.getElementById('expCohortCount').textContent = '0';
         document.getElementById('expCohortSpendMeta').textContent = '';
         expState.lastCohortRows = [];
         return;
       }
 
-      const kwRaw = (document.getElementById('expKeywordInput')?.value || '').trim();
-      const keywords = kwRaw.split(',').map((k) => k.trim().toLowerCase()).filter(Boolean);
-      const kwMode = document.getElementById('expKeywordMode')?.value || 'AND';
-      const fSys = document.getElementById('expFSystem')?.value || '';
-      const fTp = document.getElementById('expFType')?.value || '';
-      const fBrd = document.getElementById('expFBoarding')?.value || '';
-      const fSch = document.getElementById('expFSchool')?.value || '';
-      const fGrd = document.getElementById('expFGrade')?.value || '';
-      const fTc = document.getElementById('expFTeacher')?.value || '';
-      const fHb = document.getElementById('expFHandled')?.value || '';
-      const statusMode = document.getElementById('expCohortStatusMode')?.value || 'ALL';
+      const recs = expGetFilteredRecords();
       const hasCmp = expState.selectedCmpMonths.size > 0;
       const cmpSet = hasCmp ? expGetCmpStudentSet() : new Set();
 
       const stuMap = {};
       recs.forEach((r) => {
-        if (fSys && r.sys !== fSys) return;
-        if (fTp && r.tp !== fTp) return;
-        if (fBrd && r.brd !== fBrd) return;
-        if (fSch && r.sch !== fSch) return;
-        if (fGrd && r.grd !== fGrd) return;
-        if (fTc && !(r.tcs || []).includes(fTc)) return;
-        if (fHb && r.hb !== fHb) return;
-
-        if (keywords.length > 0) {
-          const hay = [r.bn, r.sub, r.lvl, r.sch, r.tc, r.rem, r.sn, r.sid, r.tp, r.rw, r.sys].join(' ').toLowerCase();
-          const ok = kwMode === 'OR' ? keywords.some((k) => hay.includes(k)) : keywords.every((k) => hay.includes(k));
-          if (!ok) return;
-        }
-
         const sKey = (r.sid || r.sn || '').toLowerCase();
         if (!stuMap[sKey]) {
           const returned = hasCmp ? cmpSet.has(sKey) : false;
           stuMap[sKey] = {
             sid: r.sid, sn: r.sn, sch: r.sch, grd: r.grd, brd: r.brd,
-            hb: r.hb, sib: r.sib, bills: [], paid: 0, os: 0,
+            hb: r.hb, sib: r.sib, bills: [], paid: 0,
             status: hasCmp ? (returned ? 'Returned' : 'Potential') : 'Matched'
           };
         }
         stuMap[sKey].bills.push(r.bn + (r.m ? ` [${r.m}]` : ''));
         stuMap[sKey].paid += r.paid;
-        stuMap[sKey].os += r.os;
       });
 
       let rows = Object.keys(stuMap).map((k) => {
         const s = stuMap[k];
-        s.total = s.paid + s.os;
         s.billsStr = Array.from(new Set(s.bills)).join('; ');
         return s;
       });
-
-      if (hasCmp && statusMode === 'POTENTIAL') rows = rows.filter((r) => r.status === 'Potential');
-      if (hasCmp && statusMode === 'RETURNED') rows = rows.filter((r) => r.status === 'Returned');
 
       const { col, dir } = expState.cohortSort;
       const mult = dir === 'asc' ? 1 : -1;
       rows.sort((a, b) => {
         if (typeof a[col] === 'number') return (a[col] - b[col]) * mult;
-        return String(a[col] || '').localeCompare(String(b[col] || '')) * mult;
+        return String(a[col] || '').localeCompare(String(b[col])) * mult;
       });
 
       expState.lastCohortRows = rows;
       const totPaid = rows.reduce((s, r) => s + r.paid, 0);
-      const totOs = rows.reduce((s, r) => s + r.os, 0);
       document.getElementById('expCohortCount').textContent = rows.length;
-      document.getElementById('expCohortSpendMeta').textContent = `Paid: ${expFmtMoney(totPaid)} · OS: ${expFmtMoney(totOs)} · Total: ${expFmtMoney(totPaid + totOs)}`;
+      document.getElementById('expCohortSpendMeta').textContent = `Total Sales / Paid: ${expFmtMoney(totPaid)}`;
 
       if (rows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="12" style="text-align:center; padding:24px; color:#6B7280;">No students matched your current filters.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:24px; color:#6B7280;">No students matched your current filters.</td></tr>';
         return;
       }
 
@@ -8122,15 +8272,13 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
             <td>${escapeHtml(r.sch)}</td>
             <td>${escapeHtml(r.grd)}</td>
             <td>${escapeHtml(r.brd)}</td>
-            <td style="font-size:12px; max-width:280px;">${escapeHtml(r.billsStr)}</td>
-            <td style="text-align:right; color:#047857; font-weight:600;">${expFmtMoney(r.paid)}</td>
-            <td style="text-align:right; color:${r.os > 0 ? '#B45309' : '#6B7280'};">${expFmtMoney(r.os)}</td>
-            <td style="text-align:right; font-weight:700;">${expFmtMoney(r.total)}</td>
+            <td style="font-size:12px; max-width:300px;">${escapeHtml(r.billsStr)}</td>
+            <td style="text-align:right; color:#047857; font-weight:700;">${expFmtMoney(r.paid)}</td>
             <td>${escapeHtml(r.hb)}</td>
             <td>${escapeHtml(r.sib || '—')}</td>
             <td><span class="badge ${stCls}">${escapeHtml(r.status)}</span></td>
           </tr>`;
-      }).join('') + (rows.length > 500 ? `<tr><td colspan="12" style="text-align:center; font-size:12px; color:#6B7280;">Showing first 500 of ${rows.length} students (all ${rows.length} included in CSV / Sheet export).</td></tr>` : '');
+      }).join('') + (rows.length > 500 ? `<tr><td colspan="10" style="text-align:center; font-size:12px; color:#6B7280;">Showing first 500 of ${rows.length} students (all ${rows.length} included in CSV / Sheet export).</td></tr>` : '');
     }
 
     function expSortSummary(col) {
@@ -8146,71 +8294,52 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
     function expRenderSummary() {
       const tbody = document.getElementById('expSummaryTbody');
       if (!tbody) return;
-      const recs = expGetSourceRecords();
-      if (recs.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:#6B7280;">Load month(s) above to view dynamic sales breakdown.</td></tr>';
+      const allSrc = expGetSourceRecords();
+      if (allSrc.length === 0) {
+        expRenderActiveFilterBar();
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:#6B7280;">Load month(s) in the left panel to view dynamic sales breakdown.</td></tr>';
         return;
       }
 
+      const recs = expGetFilteredRecords();
       const grpField = document.getElementById('expGroupBy')?.value || 'sch';
-      const grpLabels = { sch: 'School', sys: 'System', sub: 'Subject', tp: 'Course Type', tc: 'Teacher', grd: 'Student Grade', brd: 'Boarding vs. Day', rw: 'Reward Name', hb: 'Handled By' };
+      const grpLabels = { sch: 'School', sys: 'System', lvl: 'Level', sub: 'Subject', tp: 'Course Type', tc: 'Teacher', grd: 'Student Grade', brd: 'Boarding vs. Day', rw: 'Reward Name', hb: 'Handled By' };
       document.getElementById('expChartLabel').textContent = grpLabels[grpField] || grpField;
 
-      const fSys = document.getElementById('expFSystem')?.value || '';
-      const fTp = document.getElementById('expFType')?.value || '';
-      const fBrd = document.getElementById('expFBoarding')?.value || '';
-      const fPay = document.getElementById('expSumPayStatus')?.value || '';
-      const kw = (document.getElementById('expKeywordInput')?.value || '').trim().toLowerCase();
-
       const allStuSet = new Set();
-      let grandPaid = 0, grandOs = 0, grandCourses = 0;
+      let grandPaid = 0, grandCourses = 0;
       const gMap = {};
 
       recs.forEach((r) => {
-        if (fSys && r.sys !== fSys) return;
-        if (fTp && r.tp !== fTp) return;
-        if (fBrd && r.brd !== fBrd) return;
-        if (fPay === 'PAID' && r.paid <= 0) return;
-        if (fPay === 'OS' && r.os <= 0) return;
-        if (kw && ![r.bn, r.sub, r.sch, r.tc, r.sn, r.sid, r.rw, r.sys].join(' ').toLowerCase().includes(kw)) return;
-
         const sKey = (r.sid || r.sn || '').toLowerCase();
         if (sKey) allStuSet.add(sKey);
         grandPaid += r.paid;
-        grandOs += r.os;
         grandCourses += 1;
 
         const gName = grpField === 'brd' ? (r.brd === 'Yes' ? 'Boarding' : 'Day Student') : (r[grpField] || '(Unknown)');
-        if (!gMap[gName]) gMap[gName] = { group: gName, stuSet: new Set(), courses: 0, paid: 0, os: 0 };
+        if (!gMap[gName]) gMap[gName] = { group: gName, stuSet: new Set(), courses: 0, paid: 0 };
         if (sKey) gMap[gName].stuSet.add(sKey);
         gMap[gName].courses += 1;
         gMap[gName].paid += r.paid;
-        gMap[gName].os += r.os;
       });
 
-      const grandTotal = grandPaid + grandOs;
       const uStu = allStuSet.size;
       document.getElementById('expKpiStu').textContent = uStu.toLocaleString('en-US');
       document.getElementById('expKpiCourses').textContent = grandCourses.toLocaleString('en-US');
       document.getElementById('expKpiPaid').textContent = expFmtMoney(grandPaid);
-      document.getElementById('expKpiOs').textContent = expFmtMoney(grandOs);
-      document.getElementById('expKpiTotal').textContent = expFmtMoney(grandTotal);
-      document.getElementById('expKpiPaidPct').textContent = grandTotal > 0 ? ((grandPaid / grandTotal) * 100).toFixed(1) + '%' : '0%';
-      document.getElementById('expKpiAvg').textContent = uStu > 0 ? expFmtMoney(grandTotal / uStu) : '$0';
+      document.getElementById('expKpiAvg').textContent = uStu > 0 ? expFmtMoney(grandPaid / uStu) : '$0';
+      document.getElementById('expKpiAvgCourse').textContent = grandCourses > 0 ? expFmtMoney(grandPaid / grandCourses) : '$0';
 
       let rows = Object.keys(gMap).map((k) => {
         const g = gMap[k];
-        const total = g.paid + g.os;
         const students = g.stuSet.size;
         return {
           group: g.group,
           students: students,
           courses: g.courses,
           paid: g.paid,
-          os: g.os,
-          total: total,
-          pct: grandTotal > 0 ? (total / grandTotal) * 100 : 0,
-          avg: students > 0 ? total / students : 0
+          pct: grandPaid > 0 ? (g.paid / grandPaid) * 100 : 0,
+          avg: students > 0 ? g.paid / students : 0
         };
       });
 
@@ -8221,19 +8350,17 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       document.getElementById('expSumGroupCount').textContent = rows.length;
 
       tbody.innerHTML = rows.map((r) => {
-        const safeG = r.group.replace(/'/g, "\\'");
+        const safeG = r.group.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         return `
           <tr class="exp-row-click" onclick="expDrillDown('${grpField}', '${safeG}')">
             <td style="font-weight:600; color:#A60B2B;">${escapeHtml(r.group)}</td>
             <td style="text-align:right;">${r.students}</td>
             <td style="text-align:right;">${r.courses}</td>
-            <td style="text-align:right; color:#047857;">${expFmtMoney(r.paid)}</td>
-            <td style="text-align:right; color:${r.os > 0 ? '#B45309' : '#6B7280'};">${expFmtMoney(r.os)}</td>
-            <td style="text-align:right; font-weight:700;">${expFmtMoney(r.total)}</td>
+            <td style="text-align:right; color:#047857; font-weight:700;">${expFmtMoney(r.paid)}</td>
             <td style="text-align:right;">${r.pct.toFixed(1)}%</td>
             <td style="text-align:right;">${expFmtMoney(r.avg)}</td>
           </tr>`;
-      }).join('') || '<tr><td colspan="8" style="text-align:center; padding:24px; color:#6B7280;">No matching data.</td></tr>';
+      }).join('') || '<tr><td colspan="6" style="text-align:center; padding:24px; color:#6B7280;">No matching data for current filters.</td></tr>';
 
       expRenderChart(rows);
     }
@@ -8243,7 +8370,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       if (!canvas || typeof window.Chart === 'undefined') return;
       if (expState.chartInstance) { expState.chartInstance.destroy(); expState.chartInstance = null; }
 
-      const top = rows.slice().sort((a, b) => b.total - a.total).slice(0, 15);
+      const top = rows.slice().sort((a, b) => b.paid - a.paid).slice(0, 15);
       const chartType = document.getElementById('expChartType')?.value || 'bar';
       const palette = ['#A60B2B', '#1D4ED8', '#047857', '#D97706', '#6D28D9', '#0891B2', '#BE185D', '#4338CA', '#059669', '#EA580C', '#7C3AED', '#2563EB', '#16A34A', '#CA8A04', '#9333EA'];
 
@@ -8252,8 +8379,8 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         data: {
           labels: top.map((r) => r.group),
           datasets: [{
-            label: 'Total Sales ($)',
-            data: top.map((r) => Math.round(r.total)),
+            label: 'Sales / Paid ($)',
+            data: top.map((r) => Math.round(r.paid)),
             backgroundColor: chartType === 'doughnut' ? palette : '#A60B2B',
             borderRadius: chartType === 'bar' ? 4 : 0
           }]
@@ -8271,16 +8398,16 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
 
     function expDrillDown(grpField, groupVal) {
       expClearCohortFilters();
-      if (grpField === 'sch') document.getElementById('expFSchool').value = groupVal;
-      else if (grpField === 'sys') document.getElementById('expFSystem').value = groupVal;
-      else if (grpField === 'tp') document.getElementById('expFType').value = groupVal;
-      else if (grpField === 'grd') document.getElementById('expFGrade').value = groupVal;
-      else if (grpField === 'hb') document.getElementById('expFHandled').value = groupVal;
-      else if (grpField === 'brd') document.getElementById('expFBoarding').value = groupVal === 'Boarding' ? 'Yes' : 'No';
-      else if (grpField === 'tc') document.getElementById('expFTeacher').value = groupVal;
-      else document.getElementById('expKeywordInput').value = groupVal;
+      if (expState.multiFilters[grpField]) {
+        expState.multiFilters[grpField].add(groupVal);
+        expRenderMultiSelect(grpField);
+      } else if (grpField === 'brd') {
+        document.getElementById('expFBoarding').value = groupVal === 'Boarding' ? 'Yes' : 'No';
+      } else {
+        document.getElementById('expKeywordInput').value = groupVal;
+      }
       expSwitchView('cohort');
-      showToast(`Drilled down to "${groupVal}" in Keyword & Cohort Finder.`);
+      showToast(`Drilled down to "${groupVal}" in Cohort Finder.`);
     }
 
     function expDownloadCsv(headers, rows, filename) {
@@ -8296,8 +8423,8 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
 
     function expExportCohortCsv() {
       if (expState.lastCohortRows.length === 0) { showToast('No rows to export.', true); return; }
-      const headers = ['Student ID', 'Student Name', 'School', 'Grade', 'Boarding', 'Matched Courses / Bills', 'Paid ($)', 'OS ($)', 'Total ($)', 'Handled By', 'Sibling', 'Status'];
-      const rows = expState.lastCohortRows.map((r) => [r.sid, r.sn, r.sch, r.grd, r.brd, r.billsStr, Math.round(r.paid), Math.round(r.os), Math.round(r.total), r.hb, r.sib, r.status]);
+      const headers = ['Student ID', 'Student Name', 'School', 'Grade', 'Boarding', 'Matched Courses / Bills', 'Paid / Sales ($)', 'Handled By', 'Sibling', 'Status'];
+      const rows = expState.lastCohortRows.map((r) => [r.sid, r.sn, r.sch, r.grd, r.brd, r.billsStr, Math.round(r.paid), r.hb, r.sib, r.status]);
       expDownloadCsv(headers, rows, `NTK_Cohort_Finder_${msGetTodayHk()}.csv`);
       showToast(`Exported ${rows.length} student(s) to CSV.`);
     }
@@ -8306,16 +8433,16 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       if (expState.lastCohortRows.length === 0) { showToast('No rows to export.', true); return; }
       const btn = document.getElementById('expCohortSheetBtn');
       btn.disabled = true; btn.textContent = 'Exporting...';
-      const headers = ['Student ID', 'Student Name', 'School', 'Grade', 'Boarding', 'Matched Courses / Bills', 'Paid ($)', 'OS ($)', 'Total ($)', 'Handled By', 'Sibling', 'Status'];
-      const rows = expState.lastCohortRows.map((r) => [r.sid, r.sn, r.sch, r.grd, r.brd, r.billsStr, Math.round(r.paid), Math.round(r.os), Math.round(r.total), r.hb, r.sib, r.status]);
+      const headers = ['Student ID', 'Student Name', 'School', 'Grade', 'Boarding', 'Matched Courses / Bills', 'Paid / Sales ($)', 'Handled By', 'Sibling', 'Status'];
+      const rows = expState.lastCohortRows.map((r) => [r.sid, r.sn, r.sch, r.grd, r.brd, r.billsStr, Math.round(r.paid), r.hb, r.sib, r.status]);
       const periods = Array.from(expState.selectedSourceMonths).sort().join(', ');
       google.script.run
         .withSuccessHandler((res) => {
-          btn.disabled = false; btn.textContent = 'Export to Google Sheet';
+          btn.disabled = false; btn.textContent = 'Export Sheet';
           showToast(res.message || 'Exported to Google Sheet!', false, res.url || '', 'Open Sheet ↗');
         })
         .withFailureHandler((err) => {
-          btn.disabled = false; btn.textContent = 'Export to Google Sheet';
+          btn.disabled = false; btn.textContent = 'Export Sheet';
           showToast((err && err.message) || 'Sheet export failed.', true);
         })
         .exportExplorerToSheet({ title: `Cohort Finder (${periods})`, headers, rows });
@@ -8323,12 +8450,11 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
 
     function expExportSummaryCsv() {
       if (expState.lastSummaryRows.length === 0) { showToast('No summary rows to export.', true); return; }
-      const headers = ['Group Name', 'Unique Students', 'Courses', 'Paid ($)', 'OS ($)', 'Total Sales ($)', '% of Total', 'Avg / Student ($)'];
-      const rows = expState.lastSummaryRows.map((r) => [r.group, r.students, r.courses, Math.round(r.paid), Math.round(r.os), Math.round(r.total), r.pct.toFixed(1) + '%', Math.round(r.avg)]);
+      const headers = ['Group Name', 'Unique Students', 'Courses', 'Sales / Paid ($)', '% of Total', 'Avg / Student ($)'];
+      const rows = expState.lastSummaryRows.map((r) => [r.group, r.students, r.courses, Math.round(r.paid), r.pct.toFixed(1) + '%', Math.round(r.avg)]);
       expDownloadCsv(headers, rows, `NTK_Sales_Summary_${msGetTodayHk()}.csv`);
       showToast(`Exported ${rows.length} group(s) to CSV.`);
     }
-
     function expBuildReportHtml(title, subtitle, headers, rows) {
       return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
         body { font-family: Arial, sans-serif; color: #111827; font-size: 10pt; margin: 0; }
@@ -8376,8 +8502,8 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
     function expExportCohortPdf() {
       if (expState.lastCohortRows.length === 0) { showToast('No rows to export.', true); return; }
       const periods = Array.from(expState.selectedSourceMonths).sort().join(', ');
-      const headers = ['ID', 'Student', 'School', 'Grade', 'Matched Courses', 'Paid', 'OS', 'Total', 'ES', 'Status'];
-      const rows = expState.lastCohortRows.map((r) => [r.sid, r.sn, r.sch, r.grd, r.billsStr, expFmtMoney(r.paid), expFmtMoney(r.os), expFmtMoney(r.total), r.hb, r.status]);
+      const headers = ['ID', 'Student', 'School', 'Grade', 'Matched Courses', 'Sales / Paid', 'ES', 'Status'];
+      const rows = expState.lastCohortRows.map((r) => [r.sid, r.sn, r.sch, r.grd, r.billsStr, expFmtMoney(r.paid), r.hb, r.status]);
       expRunPdfExport('expCohortPdfBtn', 'Export PDF', 'Cohort_Finder', `NTK Cohort Finder (${periods})`, `${rows.length} matched student(s)`, headers, rows);
     }
 
@@ -8385,8 +8511,8 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       if (expState.lastSummaryRows.length === 0) { showToast('No summary rows to export.', true); return; }
       const periods = Array.from(expState.selectedSourceMonths).sort().join(', ');
       const grpLabel = document.getElementById('expChartLabel')?.textContent || 'Group';
-      const headers = ['Group Name', 'Students', 'Courses', 'Paid ($)', 'OS ($)', 'Total Sales ($)', '% Share', 'Avg / Student'];
-      const rows = expState.lastSummaryRows.map((r) => [r.group, r.students, r.courses, expFmtMoney(r.paid), expFmtMoney(r.os), expFmtMoney(r.total), r.pct.toFixed(1) + '%', expFmtMoney(r.avg)]);
+      const headers = ['Group Name', 'Students', 'Courses', 'Sales / Paid ($)', '% Share', 'Avg / Student'];
+      const rows = expState.lastSummaryRows.map((r) => [r.group, r.students, r.courses, expFmtMoney(r.paid), r.pct.toFixed(1) + '%', expFmtMoney(r.avg)]);
       expRunPdfExport('expSumPdfBtn', 'Export PDF', `Sales_Summary_${grpLabel}`, `NTK Sales Summary by ${grpLabel} (${periods})`, `${rows.length} group(s)`, headers, rows);
     }
 
@@ -8459,11 +8585,13 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
     function expRenderExecReport() {
       const body = document.getElementById('expExecBody');
       if (!body) return;
-      const recs = expGetSourceRecords();
-      if (recs.length === 0) {
+      const allSrc = expGetSourceRecords();
+      if (allSrc.length === 0) {
+        expRenderActiveFilterBar();
         body.innerHTML = '<div style="text-align:center; padding:32px; color:#6B7280;">Select and load month(s) in the left panel to generate Executive Reports.</div>';
         return;
       }
+      const recs = expGetFilteredRecords();
       const months = Array.from(expState.selectedSourceMonths).filter((m) => Array.isArray(expState.cacheByMonth[m])).sort();
       if (expState.execReport === 'tiers') expBuildExecTiers(body, recs, months);
       else if (expState.execReport === 'mix') expBuildExecProgramMix(body, recs, months);
@@ -8490,7 +8618,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       recs.forEach((r) => {
         const sKey = (r.sid || r.sn || '').toLowerCase();
         if (!sKey) return;
-        const amt = r.paid + r.os;
+        const amt = r.paid;
         if (spendByM[r.m]) spendByM[r.m][sKey] = (spendByM[r.m][sKey] || 0) + amt;
         spendAll[sKey] = (spendAll[sKey] || 0) + amt;
       });
@@ -8588,7 +8716,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         let grand = 0, grandPlw = 0;
         subset.forEach((r) => {
           const cls = expClassifyProgramBucket(r);
-          const amt = r.paid + r.os;
+          const amt = r.paid;
           m[cls.bucket].sales += amt;
           grand += amt;
           if (cls.isCoPlw) { m[cls.bucket].coPlw += amt; grandPlw += amt; }
@@ -8637,7 +8765,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         schList.forEach((s) => { m[s] = { sales: 0, stuSet: new Set() }; });
         subset.forEach((r) => {
           const s = expMatchMajorSchool(r.sch);
-          m[s].sales += (r.paid + r.os);
+          m[s].sales += r.paid;
           m[s].stuSet.add(r.m + '|' + (r.sid || r.sn || '').toLowerCase());
         });
         return m;
@@ -8680,7 +8808,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       const currYear = years[years.length - 1];
 
       const getVal = (subset, sch) => {
-        if (metric === 'sales') return subset.filter((r) => expMatchMajorSchool(r.sch) === sch).reduce((s, r) => s + r.paid + r.os, 0);
+        if (metric === 'sales') return subset.filter((r) => expMatchMajorSchool(r.sch) === sch).reduce((s, r) => s + r.paid, 0);
         const set = new Set();
         subset.filter((r) => expMatchMajorSchool(r.sch) === sch).forEach((r) => set.add(r.m + '|' + (r.sid || r.sn || '').toLowerCase()));
         return set.size;
