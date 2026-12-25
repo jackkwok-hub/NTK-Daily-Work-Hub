@@ -26,6 +26,37 @@ function parseExplorerMoney_(val) {
   return isNaN(n) ? 0 : n;
 }
 
+function extractExplorerYm_(val) {
+  const s = String(val || '').trim();
+  const m = s.match(/^(\d{4}-\d{2})/);
+  return m ? m[1] : '';
+}
+
+function getExplorerTargets() {
+  const props = PropertiesService.getUserProperties();
+  const raw = props.getProperty('EXP_EXEC_TARGETS');
+  let targets = { growthPct: 8, schoolTargets: {}, coTargets: {}, mgmtTargets: {} };
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      targets = Object.assign(targets, parsed);
+    } catch (e) {}
+  }
+  return { ok: true, targets: targets };
+}
+
+function saveExplorerTargets(payload) {
+  const props = PropertiesService.getUserProperties();
+  const clean = {
+    growthPct: Number((payload && payload.growthPct) !== undefined ? payload.growthPct : 8),
+    schoolTargets: (payload && payload.schoolTargets) || {},
+    coTargets: (payload && payload.coTargets) || {},
+    mgmtTargets: (payload && payload.mgmtTargets) || {}
+  };
+  props.setProperty('EXP_EXEC_TARGETS', JSON.stringify(clean));
+  return { ok: true, targets: clean, message: 'Executive Report targets saved.' };
+}
+
 function normalizeExplorerBoarding_(val) {
   const s = String(val || '').trim().toLowerCase();
   if (!s) return 'No';
@@ -161,6 +192,8 @@ function loadExplorerMonthData(monthsList) {
           grd: getVal(r, idx.grade) || '(Unknown)',
           hb: getVal(r, idx.handledBy) || '(Unassigned)',
           sib: getVal(r, idx.sibling),
+          regYm: extractExplorerYm_(getVal(r, idx.regDate)),
+          fdYm: extractExplorerYm_(getVal(r, idx.firstDate)),
           sess: 0
         };
       } else {
@@ -198,6 +231,8 @@ function loadExplorerMonthData(monthsList) {
         grd: b.grd,
         hb: b.hb,
         sib: b.sib,
+        regYm: b.regYm,
+        fdYm: b.fdYm,
         sess: b.sess
       });
     });

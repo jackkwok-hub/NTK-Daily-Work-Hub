@@ -113,7 +113,7 @@
     .main { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100vh; overflow: hidden; }
     .view-panel { display: none; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
     .view-panel.active { display: flex; }
-    #view-materials.view-panel.active { overflow: hidden; }
+    #view-materials.view-panel.active, #view-explorer.view-panel.active { overflow: hidden; }
 
     .topbar {
       background: #fff;
@@ -872,6 +872,28 @@
     .exp-sortable:hover { color: var(--ntk-red); }
     .exp-row-click { cursor: pointer; }
     .exp-row-click:hover td { background: #FDF2F4 !important; }
+    .exp-split-wrap { display: flex; flex: 1; min-height: 0; overflow: hidden; background: var(--bg); }
+    .exp-left-pane {
+      width: 316px;
+      min-width: 280px;
+      max-width: 340px;
+      background: #fff;
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 12px 14px;
+      flex-shrink: 0;
+      transition: width 0.18s ease, padding 0.18s ease;
+    }
+    .exp-left-pane.collapsed { width: 0; min-width: 0; padding: 0; border-right: none; overflow: hidden; }
+    .exp-right-pane { flex: 1; min-width: 0; overflow-y: auto; padding: 16px 20px; }
+    .exp-left-section { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .exp-left-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 7px; display: flex; justify-content: space-between; align-items: center; }
+    .exp-left-pane .field { margin-bottom: 8px; }
+    .exp-left-pane .field label { font-size: 11.5px; margin-bottom: 3px; }
+    .exp-left-pane .field input, .exp-left-pane .field select { padding: 6px 8px; font-size: 12.5px; }
+    .exp-target-inp { width: 72px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 5px; font-size: 12px; text-align: right; font-family: inherit; }
+    .exp-reach-ok { color: #047857; font-weight: 700; }
+    .exp-reach-low { color: #B91C1C; font-weight: 700; }
 
     @page { size: A4 portrait; margin: 12mm 12mm 16mm 12mm; }
     @media print {
@@ -892,7 +914,7 @@
       <div class="brand-text">
         <div class="brand-title">Daily Work Hub</div>
         <div class="brand-sub">NTK Academic Group</div>
-        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.36</div>
+        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.37</div>
       </div>
     </div>
     <nav class="nav" id="sidebarNav">
@@ -2202,15 +2224,16 @@
 
     <!-- ==================== TAB 09: DATA EXPLORER & ANALYTICS ==================== -->
     <div class="view-panel" id="view-explorer">
-      <header class="topbar" style="gap:10px; flex-wrap:wrap;">
-        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+      <header class="topbar" style="gap:10px; flex-wrap:wrap; padding:11px 18px;">
+        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+          <button class="btn btn-sm" id="expToggleLeftBtn" type="button" onclick="expToggleLeftPane()" title="Show/Hide Left Filter Panel">&#9776; Filters</button>
           <div class="page-title">
-            <h1>Data Explorer &amp; Analytics <span style="font-size:12px; color:#6B7280; font-weight:600;">(Tab 09)</span></h1>
-            <p>On-demand keyword search, cross-year cohort lead finder &amp; dynamic sales breakdowns on KLN Student Base.</p>
+            <h1 style="font-size:17px;">Data Explorer &amp; Analytics <span style="font-size:11.5px; color:#6B7280; font-weight:600;">(Tab 09)</span></h1>
           </div>
           <div class="ms-subtab-switch">
-            <button type="button" class="ms-subtab-btn active" id="expSubTabCohort" onclick="expSwitchView('cohort')">1. Keyword &amp; Cohort Finder</button>
-            <button type="button" class="ms-subtab-btn" id="expSubTabSummary" onclick="expSwitchView('summary')">2. Dynamic Sales Summary</button>
+            <button type="button" class="ms-subtab-btn active" id="expSubTabCohort" onclick="expSwitchView('cohort')">Cohort Finder</button>
+            <button type="button" class="ms-subtab-btn" id="expSubTabSummary" onclick="expSwitchView('summary')">Group Summary</button>
+            <button type="button" class="ms-subtab-btn" id="expSubTabExec" onclick="expSwitchView('exec')">Executive Reports</button>
           </div>
         </div>
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -2219,147 +2242,159 @@
         </div>
       </header>
 
-      <div class="content">
-        <!-- Shared On-Demand Month Selector -->
-        <section class="card">
-          <div class="card-header">
-            <h2 class="card-title">Source Period (On-Demand <code>YYYY-MM</code> Loader)</h2>
-            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-              <button class="btn btn-soft btn-sm" type="button" onclick="expApplyPreset('last_winter')">Last Winter (2025-12)</button>
-              <button class="btn btn-soft btn-sm" type="button" onclick="expApplyPreset('latest')">Latest Month</button>
-              <button class="btn btn-soft btn-sm" type="button" onclick="expApplyPreset('last3')">Last 3 Months</button>
-              <button class="btn btn-sm" type="button" onclick="expClearSourceMonths()">Clear</button>
-              <button class="btn btn-primary btn-sm" id="expLoadBtn" type="button" onclick="expLoadSelectedMonths()">Load Selected Months</button>
+      <div class="exp-split-wrap">
+        <!-- LEFT PANEL: COMPACT FILTERS & SHIFT+CLICK MONTH PICKER -->
+        <aside class="exp-left-pane" id="expLeftPane">
+          <div class="exp-left-section">
+            <div class="exp-left-title">
+              <span>1. Source Period (Shift+Click Range)</span>
+              <button class="btn btn-sm" type="button" style="padding:1px 6px; font-size:10.5px;" onclick="expClearSourceMonths()">Clear</button>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:7px;">
+              <button class="btn btn-soft btn-sm" style="padding:3px 7px; font-size:11px;" type="button" onclick="expApplyPreset('ytd2627')">2026-27 YTD</button>
+              <button class="btn btn-soft btn-sm" style="padding:3px 7px; font-size:11px;" type="button" onclick="expApplyPreset('full2526')">2025-26 Full</button>
+              <button class="btn btn-soft btn-sm" style="padding:3px 7px; font-size:11px;" type="button" onclick="expApplyPreset('last_winter')">2025-12</button>
+              <button class="btn btn-soft btn-sm" style="padding:3px 7px; font-size:11px;" type="button" onclick="expApplyPreset('latest')">Latest</button>
+              <button class="btn btn-soft btn-sm" style="padding:3px 7px; font-size:11px;" type="button" onclick="expApplyPreset('last3')">Last 3M</button>
+            </div>
+            <div class="exp-month-chips" id="expSourceMonthChips" style="max-height:130px; margin-bottom:8px;">
+              <span style="font-size:11.5px; color:#6B7280;">Loading months...</span>
+            </div>
+            <button class="btn btn-primary" id="expLoadBtn" type="button" style="width:100%; padding:7px 10px; font-size:12.5px;" onclick="expLoadSelectedMonths()">Load Selected Months</button>
+          </div>
+
+          <div class="exp-left-section">
+            <div class="exp-left-title">
+              <span>2. Search &amp; Filters</span>
+              <button class="btn btn-sm" type="button" style="padding:1px 6px; font-size:10.5px;" onclick="expClearCohortFilters()">Reset</button>
+            </div>
+            <div class="field">
+              <label for="expKeywordInput">Keywords (comma-separated)</label>
+              <input id="expKeywordInput" type="text" placeholder="e.g. Winter, Drilling or KGV" oninput="expOnFilterChanged()" />
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+              <div class="field">
+                <label for="expKeywordMode">Match</label>
+                <select id="expKeywordMode" onchange="expOnFilterChanged()">
+                  <option value="AND">AND (All)</option>
+                  <option value="OR">OR (Any)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="expFBoarding">Boarding</label>
+                <select id="expFBoarding" onchange="expOnFilterChanged()">
+                  <option value="">All</option>
+                  <option value="Yes">Yes</option>
+                  <option value="No">No</option>
+                </select>
+              </div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+              <div class="field">
+                <label for="expFSystem">System</label>
+                <select id="expFSystem" onchange="expOnFilterChanged()"><option value="">All</option></select>
+              </div>
+              <div class="field">
+                <label for="expFType">Type</label>
+                <select id="expFType" onchange="expOnFilterChanged()"><option value="">All</option></select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="expFSchool">School</label>
+              <select id="expFSchool" onchange="expOnFilterChanged()"><option value="">All Schools</option></select>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+              <div class="field">
+                <label for="expFGrade">Grade</label>
+                <select id="expFGrade" onchange="expOnFilterChanged()"><option value="">All</option></select>
+              </div>
+              <div class="field">
+                <label for="expFHandled">Handled By</label>
+                <select id="expFHandled" onchange="expOnFilterChanged()"><option value="">All ES</option></select>
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="expFTeacher">Teacher</label>
+              <select id="expFTeacher" onchange="expOnFilterChanged()"><option value="">All Teachers</option></select>
             </div>
           </div>
-          <div class="card-body" style="padding:12px 16px;">
-            <div class="exp-month-chips" id="expSourceMonthChips">
-              <span style="font-size:12px; color:#6B7280;">Loading available months from KLN Student Base...</span>
+
+          <details style="margin-bottom:4px;">
+            <summary style="font-size:11.5px; font-weight:700; color:#1E3A8A; cursor:pointer; user-select:none; margin-bottom:6px;">3. "Not Yet Enrolled In" Comparison</summary>
+            <div class="field" style="margin-top:6px;">
+              <label for="expCohortStatusMode">Cohort Filter</label>
+              <select id="expCohortStatusMode" onchange="expRenderCohort()">
+                <option value="ALL">Show All Matching</option>
+                <option value="POTENTIAL">Not Yet Enrolled in Comparison</option>
+                <option value="RETURNED">Already Returned</option>
+              </select>
             </div>
+            <div class="exp-month-chips" id="expCmpMonthChips" style="max-height:95px; margin-bottom:6px;"></div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-soft btn-sm" id="expLoadCmpBtn" type="button" style="flex:1;" onclick="expLoadComparisonMonths()">Load Comparison</button>
+              <button class="btn btn-sm" type="button" onclick="expClearCmpMonths()">Clear</button>
+            </div>
+          </details>
+        </aside>
+
+        <!-- RIGHT PANEL: DEDICATED DATA, CHARTS & EXECUTIVE REPORTS -->
+        <section class="exp-right-pane">
+          <!-- VIEW 1: COHORT FINDER -->
+          <div id="exp-view-cohort">
+            <section class="card" style="margin-bottom:0;">
+              <div class="card-header">
+                <h2 class="card-title">Matched Students (<span id="expCohortCount">0</span>) &nbsp;<span id="expCohortSpendMeta" style="font-size:12px; color:#6B7280; font-weight:600;"></span></h2>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button class="btn btn-sm" type="button" onclick="expExportCohortCsv()">Export CSV</button>
+                  <button class="btn btn-soft btn-sm" id="expCohortSheetBtn" type="button" onclick="expExportCohortSheet()">Export Sheet</button>
+                  <button class="btn btn-primary btn-sm" id="expCohortPdfBtn" type="button" onclick="expExportCohortPdf()">Export PDF</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="table-wrap" style="max-height:calc(100vh - 185px);">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th class="exp-sortable" onclick="expSortCohort('sid')">ID</th>
+                        <th class="exp-sortable" onclick="expSortCohort('sn')">Student Name</th>
+                        <th class="exp-sortable" onclick="expSortCohort('sch')">School</th>
+                        <th class="exp-sortable" onclick="expSortCohort('grd')">Grade</th>
+                        <th>Brd</th>
+                        <th>Matched Courses / Bills</th>
+                        <th class="exp-sortable" onclick="expSortCohort('paid')" style="text-align:right;">Paid ($)</th>
+                        <th class="exp-sortable" onclick="expSortCohort('os')" style="text-align:right;">OS ($)</th>
+                        <th class="exp-sortable" onclick="expSortCohort('total')" style="text-align:right;">Total ($)</th>
+                        <th>ES</th>
+                        <th>Sibling</th>
+                        <th class="exp-sortable" onclick="expSortCohort('status')">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody id="expCohortTbody">
+                      <tr><td colspan="12" style="text-align:center; padding:26px; color:#6B7280;">Select month(s) in the left panel (supports <strong>Shift+Click</strong>) and click <strong>Load Selected Months</strong>.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
           </div>
-        </section>
 
-        <!-- VIEW 1: KEYWORD & COHORT FINDER -->
-        <div id="exp-view-cohort">
-          <section class="card">
-            <div class="card-header">
-              <h2 class="card-title">Search, Filters &amp; "Not Yet Enrolled" Cohort Comparison</h2>
-              <button class="btn btn-sm" type="button" onclick="expClearCohortFilters()">Reset Filters</button>
+          <!-- VIEW 2: GROUP SUMMARY -->
+          <div id="exp-view-summary" style="display:none;">
+            <div class="kpi-grid" style="grid-template-columns: repeat(7, minmax(0, 1fr)); margin-bottom:14px;">
+              <div class="kpi"><div class="kpi-label">Students</div><div class="kpi-val" id="expKpiStu">0</div></div>
+              <div class="kpi"><div class="kpi-label">Courses</div><div class="kpi-val" id="expKpiCourses">0</div></div>
+              <div class="kpi"><div class="kpi-label">Paid ($)</div><div class="kpi-val" id="expKpiPaid" style="color:#047857;">$0</div></div>
+              <div class="kpi"><div class="kpi-label">OS ($)</div><div class="kpi-val" id="expKpiOs" style="color:#B45309;">$0</div></div>
+              <div class="kpi"><div class="kpi-label">Total Sales</div><div class="kpi-val" id="expKpiTotal">$0</div></div>
+              <div class="kpi"><div class="kpi-label">Paid %</div><div class="kpi-val" id="expKpiPaidPct">0%</div></div>
+              <div class="kpi"><div class="kpi-label">Avg / Stu</div><div class="kpi-val" id="expKpiAvg">$0</div></div>
             </div>
-            <div class="card-body">
-              <div class="controls-row" style="margin-bottom:10px;">
-                <div class="field" style="flex:2; min-width:240px;">
-                  <label for="expKeywordInput">Keywords (comma-separated, e.g. <code>Winter, Drilling</code> or <code>KGV</code>)</label>
-                  <input id="expKeywordInput" type="text" placeholder="Search Bill Name, Subject, Level, School, Teacher, Remarks, Student..." oninput="expRenderCohort()" />
-                </div>
-                <div class="field" style="max-width:110px;">
-                  <label for="expKeywordMode">Match Mode</label>
-                  <select id="expKeywordMode" onchange="expRenderCohort()">
-                    <option value="AND">AND (All)</option>
-                    <option value="OR">OR (Any)</option>
-                  </select>
-                </div>
-                <div class="field" style="max-width:140px;">
-                  <label for="expFSystem">System</label>
-                  <select id="expFSystem" onchange="expRenderCohort()"><option value="">All Systems</option></select>
-                </div>
-                <div class="field" style="max-width:130px;">
-                  <label for="expFType">Type</label>
-                  <select id="expFType" onchange="expRenderCohort()"><option value="">All Types</option></select>
-                </div>
-                <div class="field" style="max-width:120px;">
-                  <label for="expFBoarding">Boarding</label>
-                  <select id="expFBoarding" onchange="expRenderCohort()">
-                    <option value="">All</option>
-                    <option value="Yes">Yes</option>
-                    <option value="No">No</option>
-                  </select>
-                </div>
-              </div>
 
-              <div class="controls-row" style="margin-bottom:12px;">
-                <div class="field" style="min-width:160px;">
-                  <label for="expFSchool">School</label>
-                  <select id="expFSchool" onchange="expRenderCohort()"><option value="">All Schools</option></select>
-                </div>
-                <div class="field" style="max-width:140px;">
-                  <label for="expFGrade">Grade</label>
-                  <select id="expFGrade" onchange="expRenderCohort()"><option value="">All Grades</option></select>
-                </div>
-                <div class="field" style="min-width:150px;">
-                  <label for="expFTeacher">Teacher</label>
-                  <select id="expFTeacher" onchange="expRenderCohort()"><option value="">All Teachers</option></select>
-                </div>
-                <div class="field" style="min-width:140px;">
-                  <label for="expFHandled">Handled By</label>
-                  <select id="expFHandled" onchange="expRenderCohort()"><option value="">All ES</option></select>
-                </div>
-              </div>
-
-              <!-- Optional Comparison Month(s) -->
-              <div style="background:#F9FAFB; border:1px solid var(--border); border-radius:8px; padding:10px 12px;">
-                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:6px;">
-                  <div style="font-size:12.5px; font-weight:700; color:#1E3A8A;">Optional: "Not Yet Enrolled In" Comparison Month(s)</div>
-                  <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                    <select id="expCohortStatusMode" onchange="expRenderCohort()" style="padding:5px 8px; border:1px solid var(--border); border-radius:7px; font-size:12px; background:#fff; font-weight:600;">
-                      <option value="ALL">Show All Matching</option>
-                      <option value="POTENTIAL">Not Yet Enrolled in Comparison Month(s)</option>
-                      <option value="RETURNED">Already Returned</option>
-                    </select>
-                    <button class="btn btn-soft btn-sm" id="expLoadCmpBtn" type="button" onclick="expLoadComparisonMonths()">Load Comparison</button>
-                    <button class="btn btn-sm" type="button" onclick="expClearCmpMonths()">Clear</button>
-                  </div>
-                </div>
-                <div class="exp-month-chips" id="expCmpMonthChips" style="max-height:58px;"></div>
-              </div>
-            </div>
-          </section>
-
-          <section class="card">
-            <div class="card-header">
-              <h2 class="card-title">Matched Students (<span id="expCohortCount">0</span>) &nbsp;<span id="expCohortSpendMeta" style="font-size:12px; color:#6B7280; font-weight:600;"></span></h2>
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button class="btn btn-sm" type="button" onclick="expExportCohortCsv()">Export CSV</button>
-                <button class="btn btn-soft btn-sm" id="expCohortSheetBtn" type="button" onclick="expExportCohortSheet()">Export to Google Sheet</button>
-                <button class="btn btn-primary btn-sm" id="expCohortPdfBtn" type="button" onclick="expExportCohortPdf()">Export PDF</button>
-              </div>
-            </div>
-            <div class="card-body">
-              <div class="table-wrap" style="max-height:520px;">
-                <table>
-                  <thead>
-                    <tr>
-                      <th class="exp-sortable" onclick="expSortCohort('sid')">Student ID</th>
-                      <th class="exp-sortable" onclick="expSortCohort('sn')">Student Name</th>
-                      <th class="exp-sortable" onclick="expSortCohort('sch')">School</th>
-                      <th class="exp-sortable" onclick="expSortCohort('grd')">Grade</th>
-                      <th>Boarding</th>
-                      <th>Matched Courses / Bills</th>
-                      <th class="exp-sortable" onclick="expSortCohort('paid')" style="text-align:right;">Paid ($)</th>
-                      <th class="exp-sortable" onclick="expSortCohort('os')" style="text-align:right;">OS ($)</th>
-                      <th class="exp-sortable" onclick="expSortCohort('total')" style="text-align:right;">Total ($)</th>
-                      <th>Handled By</th>
-                      <th>Sibling</th>
-                      <th class="exp-sortable" onclick="expSortCohort('status')">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody id="expCohortTbody">
-                    <tr><td colspan="12" style="text-align:center; padding:26px; color:#6B7280;">Select one or more <code>YYYY-MM</code> months above and click <strong>Load Selected Months</strong>.</td></tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </section>
-        </div>
-
-        <!-- VIEW 2: DYNAMIC DATA SUMMARY & SALES BREAKDOWN -->
-        <div id="exp-view-summary" style="display:none;">
-          <section class="card">
-            <div class="card-body" style="padding:12px 16px;">
-              <div class="controls-row">
-                <div class="field" style="min-width:185px;">
-                  <label for="expGroupBy">Group By Dimension</label>
-                  <select id="expGroupBy" onchange="expRenderSummary()">
+            <section class="card">
+              <div class="card-header">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                  <h2 class="card-title">Group By:</h2>
+                  <select id="expGroupBy" onchange="expRenderSummary()" style="padding:5px 9px; border:1px solid var(--border); border-radius:7px; font-size:12.5px; font-weight:600;">
                     <option value="sch">School</option>
                     <option value="sys">System</option>
                     <option value="sub">Subject</option>
@@ -2370,98 +2405,81 @@
                     <option value="rw">Reward Name</option>
                     <option value="hb">Handled By</option>
                   </select>
-                </div>
-                <div class="field" style="max-width:130px;">
-                  <label for="expSumSystem">System</label>
-                  <select id="expSumSystem" onchange="expRenderSummary()"><option value="">All</option></select>
-                </div>
-                <div class="field" style="max-width:125px;">
-                  <label for="expSumType">Type</label>
-                  <select id="expSumType" onchange="expRenderSummary()"><option value="">All</option></select>
-                </div>
-                <div class="field" style="max-width:115px;">
-                  <label for="expSumBoarding">Boarding</label>
-                  <select id="expSumBoarding" onchange="expRenderSummary()">
-                    <option value="">All</option>
-                    <option value="Yes">Yes</option>
-                    <option value="No">No</option>
-                  </select>
-                </div>
-                <div class="field" style="max-width:135px;">
-                  <label for="expSumPayStatus">Payment Status</label>
-                  <select id="expSumPayStatus" onchange="expRenderSummary()">
-                    <option value="">All</option>
+                  <select id="expSumPayStatus" onchange="expRenderSummary()" style="padding:5px 9px; border:1px solid var(--border); border-radius:7px; font-size:12px;">
+                    <option value="">All Payments</option>
                     <option value="PAID">Paid Only</option>
                     <option value="OS">Has Outstanding</option>
                   </select>
-                </div>
-                <div class="field" style="min-width:150px;">
-                  <label for="expSumKeyword">Keyword Filter</label>
-                  <input id="expSumKeyword" type="text" placeholder="e.g. Winter, Chem..." oninput="expRenderSummary()" />
-                </div>
-                <div class="field" style="max-width:140px;">
-                  <label for="expChartType">Chart Style</label>
-                  <select id="expChartType" onchange="expRenderSummary()">
+                  <select id="expChartType" onchange="expRenderSummary()" style="padding:5px 9px; border:1px solid var(--border); border-radius:7px; font-size:12px;">
                     <option value="bar">Horizontal Bar (Top 15)</option>
                     <option value="doughnut">Donut (% Share)</option>
                   </select>
                 </div>
+                <span id="expChartLabel" style="display:none;">School</span>
               </div>
-            </div>
-          </section>
+              <div class="card-body" style="padding:12px 16px;">
+                <div style="position:relative; height:290px; width:100%;">
+                  <canvas id="expSummaryChart"></canvas>
+                </div>
+              </div>
+            </section>
 
-          <div class="kpi-grid" style="grid-template-columns: repeat(7, minmax(0, 1fr));">
-            <div class="kpi"><div class="kpi-label">Unique Students</div><div class="kpi-val" id="expKpiStu">0</div></div>
-            <div class="kpi"><div class="kpi-label">Courses / Bills</div><div class="kpi-val" id="expKpiCourses">0</div></div>
-            <div class="kpi"><div class="kpi-label">Total Paid ($)</div><div class="kpi-val" id="expKpiPaid" style="color:#047857;">$0</div></div>
-            <div class="kpi"><div class="kpi-label">Total OS ($)</div><div class="kpi-val" id="expKpiOs" style="color:#B45309;">$0</div></div>
-            <div class="kpi"><div class="kpi-label">Total Sales ($)</div><div class="kpi-val" id="expKpiTotal">$0</div></div>
-            <div class="kpi"><div class="kpi-label">Paid %</div><div class="kpi-val" id="expKpiPaidPct">0%</div></div>
-            <div class="kpi"><div class="kpi-label">Avg / Student</div><div class="kpi-val" id="expKpiAvg">$0</div></div>
+            <section class="card" style="margin-bottom:0;">
+              <div class="card-header">
+                <h2 class="card-title">Ranked Breakdown (<span id="expSumGroupCount">0</span> groups — click any row to drill down)</h2>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button class="btn btn-sm" type="button" onclick="expExportSummaryCsv()">Export CSV</button>
+                  <button class="btn btn-primary btn-sm" id="expSumPdfBtn" type="button" onclick="expExportSummaryPdf()">Export PDF</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="table-wrap" style="max-height:420px;">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th class="exp-sortable" onclick="expSortSummary('group')">Group Name</th>
+                        <th class="exp-sortable" onclick="expSortSummary('students')" style="text-align:right;">Students</th>
+                        <th class="exp-sortable" onclick="expSortSummary('courses')" style="text-align:right;">Courses</th>
+                        <th class="exp-sortable" onclick="expSortSummary('paid')" style="text-align:right;">Paid ($)</th>
+                        <th class="exp-sortable" onclick="expSortSummary('os')" style="text-align:right;">OS ($)</th>
+                        <th class="exp-sortable" onclick="expSortSummary('total')" style="text-align:right;">Total Sales ($)</th>
+                        <th class="exp-sortable" onclick="expSortSummary('pct')" style="text-align:right;">% Total</th>
+                        <th class="exp-sortable" onclick="expSortSummary('avg')" style="text-align:right;">Avg / Stu ($)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="expSummaryTbody">
+                      <tr><td colspan="8" style="text-align:center; padding:24px; color:#6B7280;">Load month(s) in the left panel to view dynamic sales breakdown.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
           </div>
 
-          <section class="card">
-            <div class="card-header">
-              <h2 class="card-title">Sales Breakdown Chart (<span id="expChartLabel">School</span>)</h2>
-            </div>
-            <div class="card-body">
-              <div style="position:relative; height:320px; width:100%;">
-                <canvas id="expSummaryChart"></canvas>
+          <!-- VIEW 3: EXECUTIVE REPORTS (5 REPORT PILLS) -->
+          <div id="exp-view-exec" style="display:none;">
+            <section class="card">
+              <div class="card-header" style="gap:8px;">
+                <div class="tabs" id="expExecPills">
+                  <button class="tab active" data-erpt="tiers" onclick="expSetExecReport('tiers', this)">1. Spending Tiers &amp; VIP</button>
+                  <button class="tab" data-erpt="mix" onclick="expSetExecReport('mix', this)">2. Program Mix &amp; YoY</button>
+                  <button class="tab" data-erpt="schools" onclick="expSetExecReport('schools', this)">3. Major Schools vs Target</button>
+                  <button class="tab" data-erpt="co" onclick="expSetExecReport('co', this)">4. CO Analysis</button>
+                  <button class="tab" data-erpt="mgmt" onclick="expSetExecReport('mgmt', this)">5. Management Format</button>
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button class="btn btn-sm" id="expSaveTargetsBtn" type="button" onclick="expSaveTargetsUi()">Save Targets</button>
+                  <button class="btn btn-sm" type="button" onclick="expExecCopySummary()">Copy Summary</button>
+                  <button class="btn btn-soft btn-sm" type="button" onclick="expExecExportCsv()">Export CSV</button>
+                  <button class="btn btn-primary btn-sm" id="expExecPdfBtn" type="button" onclick="expExecExportPdf()">Export PDF</button>
+                </div>
               </div>
-            </div>
-          </section>
-
-          <section class="card">
-            <div class="card-header">
-              <h2 class="card-title">Ranked Breakdown (<span id="expSumGroupCount">0</span> groups — click any row to drill down)</h2>
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button class="btn btn-sm" type="button" onclick="expExportSummaryCsv()">Export CSV</button>
-                <button class="btn btn-primary btn-sm" id="expSumPdfBtn" type="button" onclick="expExportSummaryPdf()">Export PDF</button>
+              <div class="card-body" id="expExecBody">
+                <div style="text-align:center; padding:32px; color:#6B7280;">Load month(s) in the left panel to generate Executive Reports.</div>
               </div>
-            </div>
-            <div class="card-body">
-              <div class="table-wrap" style="max-height:480px;">
-                <table>
-                  <thead>
-                    <tr>
-                      <th class="exp-sortable" onclick="expSortSummary('group')">Group Name</th>
-                      <th class="exp-sortable" onclick="expSortSummary('students')" style="text-align:right;">Unique Students</th>
-                      <th class="exp-sortable" onclick="expSortSummary('courses')" style="text-align:right;">Courses</th>
-                      <th class="exp-sortable" onclick="expSortSummary('paid')" style="text-align:right;">Paid ($)</th>
-                      <th class="exp-sortable" onclick="expSortSummary('os')" style="text-align:right;">OS ($)</th>
-                      <th class="exp-sortable" onclick="expSortSummary('total')" style="text-align:right;">Total Sales ($)</th>
-                      <th class="exp-sortable" onclick="expSortSummary('pct')" style="text-align:right;">% of Total</th>
-                      <th class="exp-sortable" onclick="expSortSummary('avg')" style="text-align:right;">Avg / Student ($)</th>
-                    </tr>
-                  </thead>
-                  <tbody id="expSummaryTbody">
-                    <tr><td colspan="8" style="text-align:center; padding:24px; color:#6B7280;">Load month(s) above to view dynamic sales breakdown.</td></tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </section>
-        </div>
+            </section>
+          </div>
+        </section>
       </div>
     </div>
 
@@ -7713,17 +7731,49 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
     }
 
     /* ==================== TAB 09 LOGIC (DATA EXPLORER & ANALYTICS) ==================== */
+    const EXP_CORE_6_SCHOOLS = [
+      'Yew Chung International School - HK',
+      'King George V School (KGV) - HK',
+      'Sha Tin College - HK',
+      'PLK Choi Kai Yau School - HK',
+      'Harrow School - HK',
+      'Renaissance College (RC) - HK'
+    ];
+    const EXP_ALL_MAJOR_SCHOOLS = [
+      'Yew Chung International School - HK',
+      'King George V School (KGV) - HK',
+      'Harrow School - HK',
+      'Sha Tin College - HK',
+      'PLK Choi Kai Yau School - HK',
+      'Renaissance College (RC) - HK',
+      'Australian International School - HK',
+      'ICHK',
+      'Stamford American',
+      'ISF Academy',
+      'Island School (IS)',
+      'CAIS',
+      'Nord Anglia'
+    ];
+
     const expState = {
       initialized: false,
       view: 'cohort',
+      execReport: 'tiers',
+      execSchoolsMetric: 'students', // 'students' | 'sales'
+      execSchoolsScope: 'core6',     // 'core6' | 'all'
+      execMgmtMonth: '',
       availableMonths: [],
       selectedSourceMonths: new Set(),
       selectedCmpMonths: new Set(),
-      cacheByMonth: {}, // { '2025-12': [ ...bill records... ] }
+      lastSrcClickIdx: -1,
+      lastCmpClickIdx: -1,
+      cacheByMonth: {},
+      targets: { growthPct: 8, schoolTargets: {}, coTargets: {}, mgmtTargets: {} },
       cohortSort: { col: 'total', dir: 'desc' },
       summarySort: { col: 'total', dir: 'desc' },
       lastCohortRows: [],
       lastSummaryRows: [],
+      lastExecExport: { title: 'Executive Report', headers: [], rows: [], copyText: '' },
       chartInstance: null
     };
 
@@ -7731,22 +7781,41 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       if (expState.initialized) return;
       expState.initialized = true;
       expRefreshMonths();
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (res && res.targets) expState.targets = res.targets;
+        })
+        .getExplorerTargets();
+    }
+
+    function expToggleLeftPane() {
+      const pane = document.getElementById('expLeftPane');
+      if (!pane) return;
+      pane.classList.toggle('collapsed');
     }
 
     function expSwitchView(v) {
-      expState.view = v === 'summary' ? 'summary' : 'cohort';
-      const isSum = expState.view === 'summary';
-      document.getElementById('expSubTabCohort').classList.toggle('active', !isSum);
-      document.getElementById('expSubTabSummary').classList.toggle('active', isSum);
-      document.getElementById('exp-view-cohort').style.display = isSum ? 'none' : 'block';
-      document.getElementById('exp-view-summary').style.display = isSum ? 'block' : 'none';
-      if (isSum) expRenderSummary();
+      expState.view = (v === 'summary' || v === 'exec') ? v : 'cohort';
+      document.getElementById('expSubTabCohort').classList.toggle('active', expState.view === 'cohort');
+      document.getElementById('expSubTabSummary').classList.toggle('active', expState.view === 'summary');
+      document.getElementById('expSubTabExec').classList.toggle('active', expState.view === 'exec');
+      document.getElementById('exp-view-cohort').style.display = expState.view === 'cohort' ? 'block' : 'none';
+      document.getElementById('exp-view-summary').style.display = expState.view === 'summary' ? 'block' : 'none';
+      document.getElementById('exp-view-exec').style.display = expState.view === 'exec' ? 'block' : 'none';
+      if (expState.view === 'summary') expRenderSummary();
+      else if (expState.view === 'exec') expRenderExecReport();
+      else expRenderCohort();
+    }
+
+    function expOnFilterChanged() {
+      if (expState.view === 'summary') expRenderSummary();
+      else if (expState.view === 'exec') expRenderExecReport();
       else expRenderCohort();
     }
 
     function expRefreshMonths() {
       const srcWrap = document.getElementById('expSourceMonthChips');
-      if (srcWrap) srcWrap.innerHTML = '<span style="font-size:12px; color:#6B7280;">Loading YYYY-MM tabs from KLN Student Base...</span>';
+      if (srcWrap) srcWrap.innerHTML = '<span style="font-size:11.5px; color:#6B7280;">Loading YYYY-MM tabs...</span>';
       google.script.run
         .withSuccessHandler((res) => {
           expState.availableMonths = (res && res.months) ? res.months : [];
@@ -7765,40 +7834,56 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       const srcWrap = document.getElementById('expSourceMonthChips');
       const cmpWrap = document.getElementById('expCmpMonthChips');
       if (srcWrap) {
-        srcWrap.innerHTML = expState.availableMonths.map((m) => {
+        srcWrap.innerHTML = expState.availableMonths.map((m, idx) => {
           const on = expState.selectedSourceMonths.has(m);
           const cachedDot = expState.cacheByMonth[m] ? ' ●' : '';
-          return `<span class="exp-mchip ${on ? 'active' : ''}" onclick="expToggleSourceMonth('${m}')">${escapeHtml(m)}${cachedDot}</span>`;
-        }).join('') || '<span style="font-size:12px; color:#6B7280;">No YYYY-MM tabs found.</span>';
+          return `<span class="exp-mchip ${on ? 'active' : ''}" onclick="expToggleSourceMonth('${m}', ${idx}, event)">${escapeHtml(m)}${cachedDot}</span>`;
+        }).join('') || '<span style="font-size:11.5px; color:#6B7280;">No YYYY-MM tabs found.</span>';
       }
       if (cmpWrap) {
-        cmpWrap.innerHTML = expState.availableMonths.map((m) => {
+        cmpWrap.innerHTML = expState.availableMonths.map((m, idx) => {
           const on = expState.selectedCmpMonths.has(m);
           const cachedDot = expState.cacheByMonth[m] ? ' ●' : '';
-          return `<span class="exp-mchip ${on ? 'cmp-active' : ''}" onclick="expToggleCmpMonth('${m}')">${escapeHtml(m)}${cachedDot}</span>`;
+          return `<span class="exp-mchip ${on ? 'cmp-active' : ''}" onclick="expToggleCmpMonth('${m}', ${idx}, event)">${escapeHtml(m)}${cachedDot}</span>`;
         }).join('');
       }
     }
 
-    function expToggleSourceMonth(m) {
-      if (expState.selectedSourceMonths.has(m)) expState.selectedSourceMonths.delete(m);
-      else expState.selectedSourceMonths.add(m);
+    function expToggleSourceMonth(m, idx, evt) {
+      if (evt && evt.shiftKey && expState.lastSrcClickIdx > -1) {
+        const lo = Math.min(expState.lastSrcClickIdx, idx);
+        const hi = Math.max(expState.lastSrcClickIdx, idx);
+        for (let i = lo; i <= hi; i++) expState.selectedSourceMonths.add(expState.availableMonths[i]);
+      } else {
+        if (expState.selectedSourceMonths.has(m)) expState.selectedSourceMonths.delete(m);
+        else expState.selectedSourceMonths.add(m);
+      }
+      expState.lastSrcClickIdx = idx;
       expRenderMonthChips();
     }
 
-    function expToggleCmpMonth(m) {
-      if (expState.selectedCmpMonths.has(m)) expState.selectedCmpMonths.delete(m);
-      else expState.selectedCmpMonths.add(m);
+    function expToggleCmpMonth(m, idx, evt) {
+      if (evt && evt.shiftKey && expState.lastCmpClickIdx > -1) {
+        const lo = Math.min(expState.lastCmpClickIdx, idx);
+        const hi = Math.max(expState.lastCmpClickIdx, idx);
+        for (let i = lo; i <= hi; i++) expState.selectedCmpMonths.add(expState.availableMonths[i]);
+      } else {
+        if (expState.selectedCmpMonths.has(m)) expState.selectedCmpMonths.delete(m);
+        else expState.selectedCmpMonths.add(m);
+      }
+      expState.lastCmpClickIdx = idx;
       expRenderMonthChips();
     }
 
     function expClearSourceMonths() {
       expState.selectedSourceMonths.clear();
+      expState.lastSrcClickIdx = -1;
       expRenderMonthChips();
     }
 
     function expClearCmpMonths() {
       expState.selectedCmpMonths.clear();
+      expState.lastCmpClickIdx = -1;
       expRenderMonthChips();
       expRenderCohort();
     }
@@ -7806,7 +7891,11 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
     function expApplyPreset(preset) {
       expState.selectedSourceMonths.clear();
       const ms = expState.availableMonths;
-      if (preset === 'last_winter' && ms.includes('2025-12')) {
+      if (preset === 'ytd2627') {
+        ms.filter((m) => m >= '2026-09' && m <= '2027-08').forEach((m) => expState.selectedSourceMonths.add(m));
+      } else if (preset === 'full2526') {
+        ms.filter((m) => m >= '2025-09' && m <= '2026-08').forEach((m) => expState.selectedSourceMonths.add(m));
+      } else if (preset === 'last_winter' && ms.includes('2025-12')) {
         expState.selectedSourceMonths.add('2025-12');
       } else if (preset === 'last3') {
         ms.slice(0, 3).forEach((m) => expState.selectedSourceMonths.add(m));
@@ -7856,6 +7945,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         if (meta) meta.textContent = `Loaded: ${months.sort().join(', ')} (${totalRecs} bills)`;
         expRenderCohort();
         if (expState.view === 'summary') expRenderSummary();
+        if (expState.view === 'exec') expRenderExecReport();
       });
     }
 
@@ -8066,11 +8156,11 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       const grpLabels = { sch: 'School', sys: 'System', sub: 'Subject', tp: 'Course Type', tc: 'Teacher', grd: 'Student Grade', brd: 'Boarding vs. Day', rw: 'Reward Name', hb: 'Handled By' };
       document.getElementById('expChartLabel').textContent = grpLabels[grpField] || grpField;
 
-      const fSys = document.getElementById('expSumSystem')?.value || '';
-      const fTp = document.getElementById('expSumType')?.value || '';
-      const fBrd = document.getElementById('expSumBoarding')?.value || '';
+      const fSys = document.getElementById('expFSystem')?.value || '';
+      const fTp = document.getElementById('expFType')?.value || '';
+      const fBrd = document.getElementById('expFBoarding')?.value || '';
       const fPay = document.getElementById('expSumPayStatus')?.value || '';
-      const kw = (document.getElementById('expSumKeyword')?.value || '').trim().toLowerCase();
+      const kw = (document.getElementById('expKeywordInput')?.value || '').trim().toLowerCase();
 
       const allStuSet = new Set();
       let grandPaid = 0, grandOs = 0, grandCourses = 0;
@@ -8298,6 +8388,549 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       const headers = ['Group Name', 'Students', 'Courses', 'Paid ($)', 'OS ($)', 'Total Sales ($)', '% Share', 'Avg / Student'];
       const rows = expState.lastSummaryRows.map((r) => [r.group, r.students, r.courses, expFmtMoney(r.paid), expFmtMoney(r.os), expFmtMoney(r.total), r.pct.toFixed(1) + '%', expFmtMoney(r.avg)]);
       expRunPdfExport('expSumPdfBtn', 'Export PDF', `Sales_Summary_${grpLabel}`, `NTK Sales Summary by ${grpLabel} (${periods})`, `${rows.length} group(s)`, headers, rows);
+    }
+
+    /* ==================== TAB 09: EXECUTIVE REPORTS (5 REPORT PILLS) ==================== */
+    function expSetExecReport(rpt, btnEl) {
+      expState.execReport = rpt;
+      document.querySelectorAll('#expExecPills .tab').forEach((b) => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      expRenderExecReport();
+    }
+
+    function expSaveTargetsUi() {
+      const btn = document.getElementById('expSaveTargetsBtn');
+      btn.disabled = true; btn.textContent = 'Saving...';
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Save Targets';
+          if (res && res.targets) expState.targets = res.targets;
+          showToast((res && res.message) || 'Targets saved.');
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Save Targets';
+          showToast((err && err.message) || 'Failed to save targets.', true);
+        })
+        .saveExplorerTargets(expState.targets);
+    }
+
+    function expMatchMajorSchool(rawSch) {
+      const s = String(rawSch || '').toLowerCase();
+      if (s.includes('yew chung') || s.includes('ycis')) return 'Yew Chung International School - HK';
+      if (s.includes('king george') || s.includes('kgv')) return 'King George V School (KGV) - HK';
+      if (s.includes('harrow')) return 'Harrow School - HK';
+      if (s.includes('sha tin') || s.includes('stc')) return 'Sha Tin College - HK';
+      if (s.includes('choi kai yau') || s.includes('cky')) return 'PLK Choi Kai Yau School - HK';
+      if (s.includes('renaissance') || /\brc\b/.test(s)) return 'Renaissance College (RC) - HK';
+      if (s.includes('australian') || s.includes('aishk')) return 'Australian International School - HK';
+      if (s.includes('ichk')) return 'ICHK';
+      if (s.includes('stamford')) return 'Stamford American';
+      if (s.includes('isf')) return 'ISF Academy';
+      if (s.includes('island school') || /\bis\b/.test(s)) return 'Island School (IS)';
+      if (s.includes('cais') || s.includes('christian alliance')) return 'CAIS';
+      if (s.includes('nord anglia') || s.includes('nais')) return 'Nord Anglia';
+      return 'Others';
+    }
+
+    function expClassifyProgramBucket(rec) {
+      const tp = String(rec.tp || '').toUpperCase().trim();
+      const bn = String(rec.bn || '').toLowerCase();
+      const isCoPlw = /co[\s-]*pl/i.test(tp);
+      if (tp === 'DT' || bn.includes('diagnostic')) return { bucket: 'DT', isCoPlw };
+      if (bn.includes('school based') || bn.includes('school-based') || bn.includes('premium')) return { bucket: 'School Based / Premium', isCoPlw };
+      if (bn.includes('drilling')) {
+        return { bucket: (tp.includes('PL') && !isCoPlw) ? 'Private Drilling' : 'Drilling CO', isCoPlw };
+      }
+      if (/winter|easter|summer|spring|october|christmas|cny|intensive/.test(bn) && (tp.includes('CO') || isCoPlw)) {
+        return { bucket: 'Intensive CO', isCoPlw };
+      }
+      if (tp.includes('PG')) return { bucket: 'PG-W / PG', isCoPlw };
+      if (tp.includes('CO') || isCoPlw) return { bucket: 'CO-Regular', isCoPlw };
+      return { bucket: 'Private Lesson', isCoPlw: false };
+    }
+
+    function expGetAcademicYear(ym) {
+      const parts = String(ym || '').split('-').map(Number);
+      if (parts.length < 2) return 'Other';
+      const y = parts[0], mo = parts[1];
+      return mo >= 9 ? `${y}-${String(y + 1).slice(-2)}` : `${y - 1}-${String(y).slice(-2)}`;
+    }
+
+    function expRenderExecReport() {
+      const body = document.getElementById('expExecBody');
+      if (!body) return;
+      const recs = expGetSourceRecords();
+      if (recs.length === 0) {
+        body.innerHTML = '<div style="text-align:center; padding:32px; color:#6B7280;">Select and load month(s) in the left panel to generate Executive Reports.</div>';
+        return;
+      }
+      const months = Array.from(expState.selectedSourceMonths).filter((m) => Array.isArray(expState.cacheByMonth[m])).sort();
+      if (expState.execReport === 'tiers') expBuildExecTiers(body, recs, months);
+      else if (expState.execReport === 'mix') expBuildExecProgramMix(body, recs, months);
+      else if (expState.execReport === 'schools') expBuildExecSchools(body, recs, months);
+      else if (expState.execReport === 'co') expBuildExecCoAnalysis(body, recs, months);
+      else expBuildExecMgmt(body, recs, months);
+    }
+
+    /* ----- Executive Report 1: Spending Tiers & VIP Summary ----- */
+    function expBuildExecTiers(container, recs, months) {
+      const tierDefs = [
+        { label: '> $30,000', test: (v) => v > 30000 },
+        { label: '$20,000 – $29,999', test: (v) => v >= 20000 && v <= 30000 },
+        { label: '$15,000 – $19,999', test: (v) => v >= 15000 && v < 20000 },
+        { label: '$10,000 – $14,999', test: (v) => v >= 10000 && v < 15000 },
+        { label: '$5,000 – $9,999', test: (v) => v >= 5000 && v < 10000 },
+        { label: '< $5,000', test: (v) => v < 5000 }
+      ];
+
+      // Student spend per month & overall
+      const spendByM = {};
+      const spendAll = {};
+      months.forEach((m) => { spendByM[m] = {}; });
+      recs.forEach((r) => {
+        const sKey = (r.sid || r.sn || '').toLowerCase();
+        if (!sKey) return;
+        const amt = r.paid + r.os;
+        if (spendByM[r.m]) spendByM[r.m][sKey] = (spendByM[r.m][sKey] || 0) + amt;
+        spendAll[sKey] = (spendAll[sKey] || 0) + amt;
+      });
+
+      const calcTier = (stuObj) => {
+        const res = tierDefs.map((t) => ({ label: t.label, sales: 0, count: 0 }));
+        Object.keys(stuObj).forEach((sk) => {
+          const v = stuObj[sk];
+          const idx = tierDefs.findIndex((t) => t.test(v));
+          if (idx > -1) { res[idx].sales += v; res[idx].count += 1; }
+        });
+        return res;
+      };
+
+      const perMonth = {};
+      months.forEach((m) => { perMonth[m] = calcTier(spendByM[m]); });
+      const totalRes = calcTier(spendAll);
+
+      const headers = ['Spending Tier'].concat(months.map((m) => `${m} ($ / Stu)`)).concat(['Period Total ($ / Stu)']);
+      const exportRows = [];
+      let t1Html = `<h3 style="margin:0 0 8px 0; font-size:14px;">A. Spending Tiers (Total Sales $ &amp; Unique Students)</h3><div class="table-wrap" style="margin-bottom:18px;"><table><thead><tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>`;
+
+      tierDefs.forEach((td, i) => {
+        const rowVals = [td.label];
+        let cells = `<td style="font-weight:600;">${escapeHtml(td.label)}</td>`;
+        months.forEach((m) => {
+          const cellTxt = `${expFmtMoney(perMonth[m][i].sales)} (${perMonth[m][i].count})`;
+          rowVals.push(cellTxt);
+          cells += `<td>${escapeHtml(cellTxt)}</td>`;
+        });
+        const totTxt = `${expFmtMoney(totalRes[i].sales)} (${totalRes[i].count})`;
+        rowVals.push(totTxt);
+        cells += `<td style="font-weight:700;">${escapeHtml(totTxt)}</td>`;
+        exportRows.push(rowVals);
+        t1Html += `<tr>${cells}</tr>`;
+      });
+
+      const totRow = ['Total'];
+      let totCells = '<td>Total</td>';
+      months.forEach((m) => {
+        const s = perMonth[m].reduce((a, x) => a + x.sales, 0);
+        const c = perMonth[m].reduce((a, x) => a + x.count, 0);
+        const txt = `${expFmtMoney(s)} (${c})`;
+        totRow.push(txt); totCells += `<td>${escapeHtml(txt)}</td>`;
+      });
+      const gS = totalRes.reduce((a, x) => a + x.sales, 0);
+      const gC = totalRes.reduce((a, x) => a + x.count, 0);
+      totRow.push(`${expFmtMoney(gS)} (${gC})`);
+      totCells += `<td>${escapeHtml(`${expFmtMoney(gS)} (${gC})`)}</td>`;
+      exportRows.push(totRow);
+      t1Html += `<tr class="total-row">${totCells}</tr></tbody></table></div>`;
+
+      // Table B: VIP Summary by Reward Tier x ES Handler
+      const vipTiers = ['Bronze', 'Silver', 'Gold', 'Diamond'];
+      const esMap = {};
+      recs.forEach((r) => {
+        const rwLow = String(r.rw || '').toLowerCase();
+        const matched = vipTiers.find((vt) => rwLow.includes(vt.toLowerCase()));
+        if (!matched) return;
+        const es = r.hb || '(Unassigned)';
+        const sKey = (r.sid || r.sn || '').toLowerCase();
+        if (!esMap[es]) esMap[es] = { Bronze: new Set(), Silver: new Set(), Gold: new Set(), Diamond: new Set() };
+        esMap[es][matched].add(sKey);
+      });
+      const esNames = Object.keys(esMap).sort();
+      let t2Html = `<h3 style="margin:0 0 8px 0; font-size:14px;">B. VIP Summary by Reward Tier &amp; ES Handler (Unique Students)</h3><div class="table-wrap"><table><thead><tr><th>ES Handler</th><th style="text-align:right;">Bronze</th><th style="text-align:right;">Silver</th><th style="text-align:right;">Gold</th><th style="text-align:right;">Diamond</th><th style="text-align:right;">Total VIP (Gold+Diamond)</th></tr></thead><tbody>`;
+      let sumB = 0, sumS = 0, sumG = 0, sumD = 0;
+      esNames.forEach((es) => {
+        const b = esMap[es].Bronze.size, s = esMap[es].Silver.size, g = esMap[es].Gold.size, d = esMap[es].Diamond.size;
+        sumB += b; sumS += s; sumG += g; sumD += d;
+        t2Html += `<tr><td style="font-weight:600;">${escapeHtml(es)}</td><td style="text-align:right;">${b}</td><td style="text-align:right;">${s}</td><td style="text-align:right;">${g}</td><td style="text-align:right;">${d}</td><td style="text-align:right; font-weight:700; color:#A60B2B;">${g + d}</td></tr>`;
+      });
+      t2Html += `<tr class="total-row"><td>Total</td><td style="text-align:right;">${sumB}</td><td style="text-align:right;">${sumS}</td><td style="text-align:right;">${sumG}</td><td style="text-align:right;">${sumD}</td><td style="text-align:right;">${sumG + sumD}</td></tr></tbody></table></div>`;
+
+      container.innerHTML = t1Html + t2Html;
+      expState.lastExecExport = {
+        title: `Spending Tiers & VIP (${months.join(', ')})`,
+        headers,
+        rows: exportRows,
+        copyText: `NTK Spending Tiers (${months.join(', ')}):\n` + exportRows.map((r) => `${r[0]}: ${r[r.length - 1]}`).join('\n')
+      };
+    }
+
+    /* ----- Executive Report 2: Program Mix & YoY ----- */
+    function expBuildExecProgramMix(container, recs, months) {
+      const buckets = ['Private Lesson', 'PG-W / PG', 'CO-Regular', 'School Based / Premium', 'Drilling CO', 'Private Drilling', 'Intensive CO', 'DT'];
+      const years = Array.from(new Set(months.map(expGetAcademicYear))).sort();
+      const hasYoY = years.length >= 2;
+      const yPrev = hasYoY ? years[years.length - 2] : null;
+      const yCurr = years[years.length - 1];
+
+      const aggMix = (subset) => {
+        const m = {};
+        buckets.forEach((b) => { m[b] = { sales: 0, coPlw: 0 }; });
+        let grand = 0, grandPlw = 0;
+        subset.forEach((r) => {
+          const cls = expClassifyProgramBucket(r);
+          const amt = r.paid + r.os;
+          m[cls.bucket].sales += amt;
+          grand += amt;
+          if (cls.isCoPlw) { m[cls.bucket].coPlw += amt; grandPlw += amt; }
+        });
+        return { m, grand, grandPlw };
+      };
+
+      const currMix = aggMix(hasYoY ? recs.filter((r) => expGetAcademicYear(r.m) === yCurr) : recs);
+      const prevMix = hasYoY ? aggMix(recs.filter((r) => expGetAcademicYear(r.m) === yPrev)) : null;
+
+      const headers = hasYoY
+        ? ['Program Bucket', `${yPrev} Sales`, `${yCurr} Sales`, 'YoY % Diff', '% Share', 'CO-PLW ($)', 'CO-PLW %']
+        : ['Program Bucket', 'Sales ($)', '% Share', 'One-Man / Makeup (CO-PLW $)', 'CO-PLW %'];
+      const exportRows = [];
+
+      let h1 = `<h3 style="margin:0 0 8px 0; font-size:14px;">A. Program Mix ${hasYoY ? `(${yPrev} vs ${yCurr} YoY)` : `(${months.join(', ')})`}</h3><div class="table-wrap" style="margin-bottom:18px;"><table><thead><tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>`;
+      buckets.forEach((b) => {
+        const c = currMix.m[b];
+        const share = currMix.grand > 0 ? ((c.sales / currMix.grand) * 100).toFixed(1) + '%' : '0.0%';
+        const plwPct = c.sales > 0 ? ((c.coPlw / c.sales) * 100).toFixed(1) + '%' : '0.0%';
+        if (hasYoY) {
+          const p = prevMix.m[b];
+          const diffPct = p.sales > 0 ? (((c.sales - p.sales) / p.sales) * 100).toFixed(1) + '%' : '—';
+          const row = [b, expFmtMoney(p.sales), expFmtMoney(c.sales), diffPct, share, expFmtMoney(c.coPlw), plwPct];
+          exportRows.push(row);
+          h1 += `<tr><td style="font-weight:600;">${escapeHtml(b)}</td><td>${row[1]}</td><td style="font-weight:700;">${row[2]}</td><td class="${c.sales >= p.sales ? 'exp-reach-ok' : 'exp-reach-low'}">${row[3]}</td><td>${row[4]}</td><td>${row[5]}</td><td>${row[6]}</td></tr>`;
+        } else {
+          const row = [b, expFmtMoney(c.sales), share, expFmtMoney(c.coPlw), plwPct];
+          exportRows.push(row);
+          h1 += `<tr><td style="font-weight:600;">${escapeHtml(b)}</td><td style="font-weight:700;">${row[1]}</td><td>${row[2]}</td><td>${row[3]}</td><td>${row[4]}</td></tr>`;
+        }
+      });
+      const totPlwPct = currMix.grand > 0 ? ((currMix.grandPlw / currMix.grand) * 100).toFixed(1) + '%' : '0.0%';
+      if (hasYoY) {
+        const totDiff = prevMix.grand > 0 ? (((currMix.grand - prevMix.grand) / prevMix.grand) * 100).toFixed(1) + '%' : '—';
+        h1 += `<tr class="total-row"><td>Total</td><td>${expFmtMoney(prevMix.grand)}</td><td>${expFmtMoney(currMix.grand)}</td><td>${totDiff}</td><td>100.0%</td><td>${expFmtMoney(currMix.grandPlw)}</td><td>${totPlwPct}</td></tr>`;
+      } else {
+        h1 += `<tr class="total-row"><td>Total</td><td>${expFmtMoney(currMix.grand)}</td><td>100.0%</td><td>${expFmtMoney(currMix.grandPlw)}</td><td>${totPlwPct}</td></tr>`;
+      }
+      h1 += '</tbody></table></div>';
+
+      // Table B: Major Schools YoY
+      const schList = EXP_ALL_MAJOR_SCHOOLS.concat(['Others']);
+      const aggSch = (subset) => {
+        const m = {};
+        schList.forEach((s) => { m[s] = { sales: 0, stuSet: new Set() }; });
+        subset.forEach((r) => {
+          const s = expMatchMajorSchool(r.sch);
+          m[s].sales += (r.paid + r.os);
+          m[s].stuSet.add(r.m + '|' + (r.sid || r.sn || '').toLowerCase());
+        });
+        return m;
+      };
+      const currSch = aggSch(hasYoY ? recs.filter((r) => expGetAcademicYear(r.m) === yCurr) : recs);
+      const prevSch = hasYoY ? aggSch(recs.filter((r) => expGetAcademicYear(r.m) === yPrev)) : null;
+
+      let h2 = `<h3 style="margin:0 0 8px 0; font-size:14px;">B. Major Schools ${hasYoY ? `YoY (${yPrev} vs ${yCurr})` : 'Breakdown'}</h3><div class="table-wrap"><table><thead><tr><th>School</th>${hasYoY ? `<th>${yPrev} Sales</th><th>${yCurr} Sales</th><th>Sales % Diff</th><th>${yPrev} Stu Base</th><th>${yCurr} Stu Base</th>` : '<th>Sales ($)</th><th>Student Base (Monthly Combined)</th>'}</tr></thead><tbody>`;
+      schList.forEach((s) => {
+        const c = currSch[s];
+        if (hasYoY) {
+          const p = prevSch[s];
+          const dp = p.sales > 0 ? (((c.sales - p.sales) / p.sales) * 100).toFixed(1) + '%' : '—';
+          h2 += `<tr><td style="font-weight:600;">${escapeHtml(s)}</td><td>${expFmtMoney(p.sales)}</td><td style="font-weight:700;">${expFmtMoney(c.sales)}</td><td class="${c.sales >= p.sales ? 'exp-reach-ok' : 'exp-reach-low'}">${dp}</td><td>${p.stuSet.size}</td><td style="font-weight:700;">${c.stuSet.size}</td></tr>`;
+        } else {
+          h2 += `<tr><td style="font-weight:600;">${escapeHtml(s)}</td><td style="font-weight:700;">${expFmtMoney(c.sales)}</td><td>${c.stuSet.size}</td></tr>`;
+        }
+      });
+      h2 += '</tbody></table></div>';
+
+      container.innerHTML = h1 + h2;
+      expState.lastExecExport = {
+        title: `Program Mix & YoY (${months.join(', ')})`,
+        headers,
+        rows: exportRows,
+        copyText: `NTK Program Mix (${months.join(', ')}):\n` + exportRows.map((r) => r.join(' | ')).join('\n')
+      };
+    }
+
+    /* ----- Executive Report 3: Major Schools Breakdown vs Target ----- */
+    function expBuildExecSchools(container, recs, months) {
+      const metric = expState.execSchoolsMetric;
+      const scope = expState.execSchoolsScope;
+      const list = scope === 'core6' ? EXP_CORE_6_SCHOOLS : EXP_ALL_MAJOR_SCHOOLS.concat(['Others']);
+      const growthPct = Number(expState.targets.growthPct || 8);
+
+      const years = Array.from(new Set(months.map(expGetAcademicYear))).sort();
+      const hasPrev = years.length >= 2;
+      const prevYear = hasPrev ? years[years.length - 2] : null;
+      const currYear = years[years.length - 1];
+
+      const getVal = (subset, sch) => {
+        if (metric === 'sales') return subset.filter((r) => expMatchMajorSchool(r.sch) === sch).reduce((s, r) => s + r.paid + r.os, 0);
+        const set = new Set();
+        subset.filter((r) => expMatchMajorSchool(r.sch) === sch).forEach((r) => set.add(r.m + '|' + (r.sid || r.sn || '').toLowerCase()));
+        return set.size;
+      };
+
+      const currSub = hasPrev ? recs.filter((r) => expGetAcademicYear(r.m) === currYear) : recs;
+      const prevSub = hasPrev ? recs.filter((r) => expGetAcademicYear(r.m) === prevYear) : [];
+
+      const ctrlHtml = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-sm ${metric === 'students' ? 'btn-primary' : ''}" type="button" onclick="expState.execSchoolsMetric='students'; expRenderExecReport();">By Student Base</button>
+            <button class="btn btn-sm ${metric === 'sales' ? 'btn-primary' : ''}" type="button" onclick="expState.execSchoolsMetric='sales'; expRenderExecReport();">By Sales ($)</button>
+            <button class="btn btn-sm ${scope === 'core6' ? 'btn-soft' : ''}" type="button" onclick="expState.execSchoolsScope='core6'; expRenderExecReport();">Top 6 Core Schools</button>
+            <button class="btn btn-sm ${scope === 'all' ? 'btn-soft' : ''}" type="button" onclick="expState.execSchoolsScope='all'; expRenderExecReport();">All 13 Schools + Others</button>
+          </div>
+          <div style="font-size:12px; display:flex; align-items:center; gap:6px;">
+            <span>Default Target Growth %:</span>
+            <input class="exp-target-inp" type="number" value="${growthPct}" onchange="expState.targets.growthPct=Number(this.value||0); expRenderExecReport();" />
+          </div>
+        </div>`;
+
+      const headers = ['School', `Prev (${prevYear || 'N/A'})`, 'Target (Editable)', `Actual (${currYear})`, 'Reach %'];
+      const exportRows = [];
+      let sumPrev = 0, sumTgt = 0, sumAct = 0;
+
+      let tbl = `<div class="table-wrap"><table><thead><tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>`;
+      list.forEach((sch) => {
+        const pVal = hasPrev ? getVal(prevSub, sch) : 0;
+        const aVal = getVal(currSub, sch);
+        const tKey = metric + '|' + sch;
+        const defaultTgt = pVal > 0 ? Math.round(pVal * (1 + growthPct / 100)) : Math.round(aVal * (1 + growthPct / 100));
+        const tgtVal = expState.targets.schoolTargets[tKey] !== undefined ? Number(expState.targets.schoolTargets[tKey]) : defaultTgt;
+        const reach = tgtVal > 0 ? (aVal / tgtVal) * 100 : 0;
+        sumPrev += pVal; sumTgt += tgtVal; sumAct += aVal;
+
+        const fmt = (v) => metric === 'sales' ? expFmtMoney(v) : String(v);
+        const safeKey = tKey.replace(/'/g, "\\'");
+        exportRows.push([sch, fmt(pVal), fmt(tgtVal), fmt(aVal), reach.toFixed(1) + '%']);
+        tbl += `<tr>
+          <td style="font-weight:600;">${escapeHtml(sch)}</td>
+          <td>${fmt(pVal)}</td>
+          <td><input class="exp-target-inp" type="number" value="${tgtVal}" onchange="expState.targets.schoolTargets['${safeKey}']=Number(this.value||0); expRenderExecReport();" /></td>
+          <td style="font-weight:700;">${fmt(aVal)}</td>
+          <td class="${reach >= 100 ? 'exp-reach-ok' : 'exp-reach-low'}">${reach.toFixed(1)}%</td>
+        </tr>`;
+      });
+
+      const totReach = sumTgt > 0 ? (sumAct / sumTgt) * 100 : 0;
+      const fmtTot = (v) => metric === 'sales' ? expFmtMoney(v) : String(v);
+      exportRows.push(['Total', fmtTot(sumPrev), fmtTot(sumTgt), fmtTot(sumAct), totReach.toFixed(1) + '%']);
+      tbl += `<tr class="total-row"><td>Total</td><td>${fmtTot(sumPrev)}</td><td>${fmtTot(sumTgt)}</td><td>${fmtTot(sumAct)}</td><td class="${totReach >= 100 ? 'exp-reach-ok' : 'exp-reach-low'}">${totReach.toFixed(1)}%</td></tr></tbody></table></div>`;
+
+      container.innerHTML = ctrlHtml + tbl;
+      expState.lastExecExport = {
+        title: `Major Schools (${metric === 'sales' ? 'Sales' : 'Student Base'})`,
+        headers,
+        rows: exportRows,
+        copyText: `Major Schools Target Reach (${metric}): ${totReach.toFixed(1)}%\n` + exportRows.map((r) => `${r[0]}: Actual ${r[3]} / Target ${r[2]} (${r[4]})`).join('\n')
+      };
+    }
+
+    /* ----- Executive Report 4: CO Analysis + New vs Existing Students ----- */
+    function expBuildExecCoAnalysis(container, recs, months) {
+      const headers = ['Month', 'Intensive CO ($)', 'Int. CO-PLW ($)', 'Int. Target', 'Int. %', 'Regular CO ($)', 'Reg. CO-PLW ($)', 'Reg. Target', 'Reg. %', 'PL/PG Paid ($)', 'PL/PG Target', 'New Stu', 'Existing Stu'];
+      const exportRows = [];
+      let tbl = `<div class="table-wrap"><table><thead><tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>`;
+
+      months.forEach((m) => {
+        const mRecs = recs.filter((r) => r.m === m);
+        let intCo = 0, intPlw = 0, regCo = 0, regPlw = 0, plPg = 0;
+        const newStu = new Set(), extStu = new Set();
+
+        mRecs.forEach((r) => {
+          const cls = expClassifyProgramBucket(r);
+          if (cls.bucket === 'Intensive CO') {
+            if (cls.isCoPlw) intPlw += r.paid;
+            else intCo += r.paid;
+          } else if (cls.bucket === 'CO-Regular' || cls.bucket === 'Drilling CO' || cls.bucket === 'School Based / Premium') {
+            if (cls.isCoPlw) regPlw += r.paid;
+            else regCo += r.paid;
+          } else {
+            plPg += r.paid;
+          }
+
+          const sKey = (r.sid || r.sn || '').toLowerCase();
+          if (sKey) {
+            const isNew = (r.fdYm && r.fdYm === m) || (r.regYm && r.regYm === m);
+            if (isNew) newStu.add(sKey);
+            else extStu.add(sKey);
+          }
+        });
+        // Ensure a student counted as New is not double-counted in Existing
+        newStu.forEach((sk) => extStu.delete(sk));
+
+        const intTot = intCo + intPlw;
+        const regTot = regCo + regPlw;
+        const tInt = Number((expState.targets.coTargets[m + '|int']) || 0);
+        const tReg = Number((expState.targets.coTargets[m + '|reg']) || 0);
+        const tPl = Number((expState.targets.coTargets[m + '|pl']) || 0);
+        const pInt = tInt > 0 ? ((intTot / tInt) * 100).toFixed(1) + '%' : '—';
+        const pReg = tReg > 0 ? ((regTot / tReg) * 100).toFixed(1) + '%' : '—';
+
+        exportRows.push([m, expFmtMoney(intCo), expFmtMoney(intPlw), expFmtMoney(tInt), pInt, expFmtMoney(regCo), expFmtMoney(regPlw), expFmtMoney(tReg), pReg, expFmtMoney(plPg), expFmtMoney(tPl), newStu.size, extStu.size]);
+        tbl += `<tr>
+          <td style="font-weight:700;">${escapeHtml(m)}</td>
+          <td>${expFmtMoney(intCo)}</td>
+          <td>${expFmtMoney(intPlw)}</td>
+          <td><input class="exp-target-inp" type="number" value="${tInt}" onchange="expState.targets.coTargets['${m}|int']=Number(this.value||0); expRenderExecReport();" /></td>
+          <td class="${tInt > 0 && intTot >= tInt ? 'exp-reach-ok' : 'exp-reach-low'}">${pInt}</td>
+          <td>${expFmtMoney(regCo)}</td>
+          <td>${expFmtMoney(regPlw)}</td>
+          <td><input class="exp-target-inp" type="number" value="${tReg}" onchange="expState.targets.coTargets['${m}|reg']=Number(this.value||0); expRenderExecReport();" /></td>
+          <td class="${tReg > 0 && regTot >= tReg ? 'exp-reach-ok' : 'exp-reach-low'}">${pReg}</td>
+          <td>${expFmtMoney(plPg)}</td>
+          <td><input class="exp-target-inp" type="number" value="${tPl}" onchange="expState.targets.coTargets['${m}|pl']=Number(this.value||0); expRenderExecReport();" /></td>
+          <td style="font-weight:700; color:#047857;">${newStu.size}</td>
+          <td>${extStu.size}</td>
+        </tr>`;
+      });
+
+      tbl += '</tbody></table></div>';
+      container.innerHTML = tbl;
+      expState.lastExecExport = {
+        title: `CO Analysis (${months.join(', ')})`,
+        headers,
+        rows: exportRows,
+        copyText: `NTK CO Analysis (${months.join(', ')}):\n` + exportRows.map((r) => `${r[0]} | Int CO: ${r[1]} | Reg CO: ${r[5]} | PL/PG: ${r[9]} | New/Ext: ${r[11]}/${r[12]}`).join('\n')
+      };
+    }
+
+    /* ----- Executive Report 5: Management Reporting Format (Single Month) ----- */
+    function expBuildExecMgmt(container, recs, months) {
+      if (!expState.execMgmtMonth || !months.includes(expState.execMgmtMonth)) {
+        expState.execMgmtMonth = months[months.length - 1];
+      }
+      const m = expState.execMgmtMonth;
+      const mRecs = recs.filter((r) => r.m === m);
+
+      const paidStu = new Set(), unpaidStu = new Set(), allStu = new Set();
+      mRecs.forEach((r) => {
+        const sk = (r.sid || r.sn || '').toLowerCase();
+        if (!sk) return;
+        allStu.add(sk);
+        if (r.paid > 0) paidStu.add(sk);
+        else if (r.os > 0) unpaidStu.add(sk);
+      });
+      paidStu.forEach((sk) => unpaidStu.delete(sk));
+
+      const totalActual = allStu.size;
+      const sbTarget = Number(expState.targets.mgmtTargets[m + '|total'] || 0);
+      const sbMissing = sbTarget > 0 ? (sbTarget - totalActual) : 0;
+      const sbReachPct = sbTarget > 0 ? ((totalActual / sbTarget) * 100).toFixed(1) + '%' : '—';
+
+      const schRows = EXP_CORE_6_SCHOOLS.map((sch) => {
+        const set = new Set();
+        mRecs.filter((r) => expMatchMajorSchool(r.sch) === sch).forEach((r) => set.add((r.sid || r.sn || '').toLowerCase()));
+        const actual = set.size;
+        const tgt = Number(expState.targets.mgmtTargets[m + '|' + sch] || 0);
+        const missing = tgt > 0 ? (tgt - actual) : 0;
+        return { sch, tgt, actual, missing };
+      });
+
+      const shortName = (s) => s.replace(' - HK', '').replace('Yew Chung International School', 'YCIS').replace('King George V School (KGV)', 'KGV').replace('PLK Choi Kai Yau School', 'PLK CKY').replace('Renaissance College (RC)', 'RC');
+      const copyLines = [
+        `📊 KLN Student Base Update (${m})`,
+        `Paid: ${paidStu.size} | Unpaid: ${unpaidStu.size} | Total: ${totalActual}` + (sbTarget > 0 ? ` (Target: ${sbTarget} | Reach: ${sbReachPct} | Missing: ${sbMissing})` : ''),
+        ``,
+        `🏫 Major Schools (Top 6):`,
+        ...schRows.map((r) => `• ${shortName(r.sch)}: ${r.actual}${r.tgt > 0 ? ` / Target ${r.tgt} (Missing: ${r.missing})` : ''}`)
+      ].join('\n');
+
+      const monthSel = `<select onchange="expState.execMgmtMonth=this.value; expRenderExecReport();" style="padding:5px 9px; border:1px solid var(--border); border-radius:7px; font-weight:700;">${months.map((mm) => `<option value="${mm}" ${mm === m ? 'selected' : ''}>${mm}</option>`).join('')}</select>`;
+
+      container.innerHTML = `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <strong>Reporting Month:</strong> ${monthSel}
+          </div>
+          <div style="font-size:12px; color:#6B7280;">Edit targets inline and click <strong>Save Targets</strong> to persist in your account.</div>
+        </div>
+
+        <h3 style="margin:0 0 8px 0; font-size:14px;">1. Student Base Target Summary (${escapeHtml(m)})</h3>
+        <div class="table-wrap" style="margin-bottom:18px;">
+          <table>
+            <thead><tr><th>Paid Students</th><th>Unpaid (OS Only)</th><th>Total Actual</th><th>Target</th><th>Reach %</th><th>Missing</th></tr></thead>
+            <tbody>
+              <tr>
+                <td style="font-weight:700; color:#047857;">${paidStu.size}</td>
+                <td style="font-weight:600; color:#B45309;">${unpaidStu.size}</td>
+                <td style="font-weight:800; font-size:15px;">${totalActual}</td>
+                <td><input class="exp-target-inp" type="number" value="${sbTarget}" onchange="expState.targets.mgmtTargets['${m}|total']=Number(this.value||0); expRenderExecReport();" /></td>
+                <td class="${sbTarget > 0 && totalActual >= sbTarget ? 'exp-reach-ok' : 'exp-reach-low'}">${sbReachPct}</td>
+                <td class="${sbMissing <= 0 ? 'exp-reach-ok' : 'exp-reach-low'}">${sbTarget > 0 ? (sbMissing > 0 ? '+' + sbMissing : sbMissing) : '—'}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 style="margin:0 0 8px 0; font-size:14px;">2. Major School Breakdown — Top 6 Core Schools</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>School</th><th>Target</th><th>Actual (Reach)</th><th>Missing</th></tr></thead>
+            <tbody>
+              ${schRows.map((r) => {
+                const safeK = (m + '|' + r.sch).replace(/'/g, "\\'");
+                return `<tr>
+                  <td style="font-weight:600;">${escapeHtml(r.sch)}</td>
+                  <td><input class="exp-target-inp" type="number" value="${r.tgt}" onchange="expState.targets.mgmtTargets['${safeK}']=Number(this.value||0); expRenderExecReport();" /></td>
+                  <td style="font-weight:700;">${r.actual}</td>
+                  <td class="${r.missing <= 0 ? 'exp-reach-ok' : 'exp-reach-low'}">${r.tgt > 0 ? (r.missing > 0 ? '+' + r.missing : r.missing) : '—'}</td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>`;
+
+      expState.lastExecExport = {
+        title: `Management Report (${m})`,
+        headers: ['School / Metric', 'Target', 'Actual', 'Missing'],
+        rows: [['Total Student Base', sbTarget, totalActual, sbMissing]].concat(schRows.map((r) => [r.sch, r.tgt, r.actual, r.missing])),
+        copyText: copyLines
+      };
+    }
+
+    function expExecCopySummary() {
+      const txt = expState.lastExecExport.copyText || '';
+      if (!txt) { showToast('No summary ready to copy.', true); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => showToast('Copied formatted executive summary!')).catch(() => showToast('Could not copy.', true));
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast('Copied formatted executive summary!'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+    }
+
+    function expExecExportCsv() {
+      const ex = expState.lastExecExport;
+      if (!ex.rows || ex.rows.length === 0) { showToast('No executive report rows to export.', true); return; }
+      expDownloadCsv(ex.headers, ex.rows, `NTK_Executive_${expState.execReport}_${msGetTodayHk()}.csv`);
+      showToast(`Exported ${ex.rows.length} row(s) to CSV.`);
+    }
+
+    function expExecExportPdf() {
+      const ex = expState.lastExecExport;
+      if (!ex.rows || ex.rows.length === 0) { showToast('No executive report rows to export.', true); return; }
+      expRunPdfExport('expExecPdfBtn', 'Export PDF', `Executive_${expState.execReport}`, `NTK ${ex.title}`, `Generated ${msGetTodayHk()}`, ex.headers, ex.rows);
     }
 </script>
 </body>
