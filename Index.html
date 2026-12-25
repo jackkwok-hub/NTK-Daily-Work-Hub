@@ -8,7 +8,8 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/mhchem.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="if(window._msRerenderMath)window._msRerenderMath()"></script>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.10/pdfmake.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.10/vfs_fonts.js"></script>
   <style>
     :root {
       --ntk-red: #A60B2B;
@@ -835,7 +836,7 @@
       <div class="brand-text">
         <div class="brand-title">Daily Work Hub</div>
         <div class="brand-sub">NTK Academic Group</div>
-        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.29</div>
+        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.30</div>
       </div>
     </div>
     <nav class="nav" id="sidebarNav">
@@ -6321,95 +6322,681 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         .saveMaterialStudioTexToDrive({ filename: msGetFilename(), content: headerComment + msState.latex });
     }
 
-    /**
-     * Generates a multi-page A4 jsPDF instance from #ms-a4-preview with:
-     *   - DOM .exam-footer hidden during capture (prevents static "Page 1" on last page)
-     *   - 18mm bottom margin reserved for crisp native jsPDF footer on EVERY page
-     *   - Atomic section-lead-group + question-block + table page-break protection
-     */
-    async function msBuildPdfWithFooters() {
-      const previewEl = document.getElementById('ms-a4-preview');
-      if (!previewEl) throw new Error('Material preview not found.');
-      if (typeof window.html2pdf !== 'function') {
-        throw new Error('PDF engine is still loading — please wait a second and try again.');
-      }
+    /* ==================== PDFMAKE VECTOR PDF GENERATOR ==================== */
+    function msConvertChemToPdfSpans(chemStr) {
+      let s = String(chemStr || '')
+        .replace(/<=>|<->|\\rightleftharpoons/g, ' <=> ')
+        .replace(/->|\\rightarrow/g, ' → ')
+        .replace(/<-|\\leftarrow/g, ' ← ')
+        .replace(/\^\{([^}]+)\}/g, '^($1)')
+        .replace(/_\{([^}]+)\}/g, '_($1)');
 
-      if (document.fonts && document.fonts.ready) {
-        await document.fonts.ready;
-      }
-      window._msRerenderMath();
-
-      const prevShadow = previewEl.style.boxShadow;
-      const prevBorder = previewEl.style.border;
-      const prevMargin = previewEl.style.margin;
-      const prevPadding = previewEl.style.padding;
-      const domFooters = Array.from(previewEl.querySelectorAll('.exam-footer'));
-      const prevFooterDisplays = domFooters.map((el) => el.style.display);
-
-      try {
-        previewEl.style.boxShadow = 'none';
-        previewEl.style.border = 'none';
-        previewEl.style.margin = '0';
-        previewEl.style.padding = '0';
-        domFooters.forEach((el) => { el.style.display = 'none'; });
-
-        const smartName = msGetFilename();
-        const opt = {
-          margin: [12, 12, 18, 12],
-          filename: smartName + '.pdf',
-          image: { type: 'jpeg', quality: 0.96 },
-          html2canvas: {
-            scale: 2,
-            useCORS: true,
-            letterRendering: true,
-            scrollY: 0
-          },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-          pagebreak: {
-            mode: ['css', 'legacy'],
-            before: '.page-break-before',
-            avoid: ['.section-lead-group', '.question-block', '.subpart-block', '.note-box', '.ms-card', '.exam-table-wrap']
+      const spans = [];
+      let i = 0;
+      while (i < s.length) {
+        if (s[i] === '^' && s[i + 1] === '(') {
+          const end = s.indexOf(')', i + 2);
+          if (end > -1) {
+            spans.push({ text: s.slice(i + 2, end), sup: true });
+            i = end + 1;
+            continue;
           }
-        };
-
-        const pdf = await window.html2pdf().set(opt).from(previewEl).toPdf().get('pdf');
-
-        // Stamp crisp native jsPDF footer on every page
-        const totalPages = pdf.internal.getNumberOfPages();
-        const pageWidth = pdf.internal.pageSize.getWidth();
-        const pageHeight = pdf.internal.pageSize.getHeight();
-        const leftLabel = msGetFooterSyllabusLabel();
-
-        for (let i = 1; i <= totalPages; i++) {
-          pdf.setPage(i);
-          pdf.setDrawColor(180, 184, 192);
-          pdf.setLineWidth(0.25);
-          pdf.line(12, pageHeight - 13, pageWidth - 12, pageHeight - 13);
-          pdf.setFont('helvetica', 'normal');
-          pdf.setFontSize(8);
-          pdf.setTextColor(75, 85, 99);
-          pdf.text(leftLabel, 12, pageHeight - 8.5);
-          pdf.text(`Page ${i} of ${totalPages}`, pageWidth - 12, pageHeight - 8.5, { align: 'right' });
         }
-
-        return { pdf, smartName };
-      } finally {
-        previewEl.style.boxShadow = prevShadow;
-        previewEl.style.border = prevBorder;
-        previewEl.style.margin = prevMargin;
-        previewEl.style.padding = prevPadding;
-        domFooters.forEach((el, idx) => { el.style.display = prevFooterDisplays[idx]; });
+        if (s[i] === '_' && s[i + 1] === '(') {
+          const end = s.indexOf(')', i + 2);
+          if (end > -1) {
+            spans.push({ text: s.slice(i + 2, end), sub: true });
+            i = end + 1;
+            continue;
+          }
+        }
+        if (s[i] === '^' && i + 1 < s.length) {
+          const m = s.slice(i + 1).match(/^([0-9]*[+-]|[0-9]+)/);
+          if (m) {
+            spans.push({ text: m[1], sup: true });
+            i += 1 + m[1].length;
+            continue;
+          }
+        }
+        // Formula subscript digits after letter or closing bracket/paren
+        if (/[0-9]/.test(s[i]) && i > 0 && /[A-Za-z)\]]/.test(s[i - 1])) {
+          let j = i;
+          while (j < s.length && /[0-9]/.test(s[j])) j++;
+          spans.push({ text: s.slice(i, j), sub: true });
+          i = j;
+          continue;
+        }
+        spans.push(s[i]);
+        i++;
       }
+      return spans;
     }
 
-    async function msDownloadPdf() {
+    function msConvertMathToPdfSpans(mathStr) {
+      let s = String(mathStr || '')
+        .replace(/\\text\{([^}]*)\}/g, '$1')
+        .replace(/\\mathrm\{([^}]*)\}/g, '$1')
+        .replace(/\\textbf\{([^}]*)\}/g, '$1')
+        .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)')
+        .replace(/\\times\b/g, '×')
+        .replace(/\\div\b/g, '÷')
+        .replace(/\\pm\b/g, '±')
+        .replace(/\\cdot\b/g, '·')
+        .replace(/\\rightleftharpoons\b/g, ' <=> ')
+        .replace(/\\rightarrow\b|\\to\b/g, '→')
+        .replace(/\\leftarrow\b/g, '←')
+        .replace(/\\Delta\b/g, 'Δ')
+        .replace(/\\leq\b|\\le\b/g, '≤')
+        .replace(/\\geq\b|\\ge\b/g, '≥')
+        .replace(/\\neq\b|\\ne\b/g, '≠')
+        .replace(/\\approx\b/g, '≈')
+        .replace(/\\circ\b/g, '°')
+        .replace(/\^\\circ/g, '°')
+        .replace(/\\alpha\b/g, 'α')
+        .replace(/\\beta\b/g, 'β')
+        .replace(/\\gamma\b/g, 'γ')
+        .replace(/\\lambda\b/g, 'λ')
+        .replace(/\\mu\b/g, 'µ')
+        .replace(/\\pi\b/g, 'π')
+        .replace(/\\degree\b/g, '°')
+        .replace(/\\,|\\;|\\:|\\!/g, ' ')
+        .replace(/\\left|\\right/g, '')
+        .replace(/\\([%$&#_])/g, '$1');
+
+      const spans = [];
+      let i = 0;
+      while (i < s.length) {
+        if ((s[i] === '_' || s[i] === '^') && i + 1 < s.length) {
+          const isSup = s[i] === '^';
+          let val = '';
+          if (s[i + 1] === '{') {
+            const end = s.indexOf('}', i + 2);
+            if (end > -1) {
+              val = s.slice(i + 2, end);
+              i = end + 1;
+            } else {
+              val = s[i + 1];
+              i += 2;
+            }
+          } else {
+            val = s[i + 1];
+            i += 2;
+          }
+          if (val === '°') spans.push('°');
+          else spans.push(isSup ? { text: val, sup: true } : { text: val, sub: true });
+          continue;
+        }
+        // Single-letter variable in math -> italics
+        if (/[A-Za-z]/.test(s[i])) {
+          const prevOk = i === 0 || !/[A-Za-z]/.test(s[i - 1]);
+          const nextOk = i + 1 >= s.length || !/[A-Za-z]/.test(s[i + 1]);
+          if (prevOk && nextOk) {
+            spans.push({ text: s[i], italics: true });
+            i++;
+            continue;
+          }
+        }
+        spans.push(s[i]);
+        i++;
+      }
+      return spans;
+    }
+
+    function msInlineLatexToPdfText(rawStr) {
+      let s = String(rawStr || '')
+        .replace(/\\begin\{center\}|\\end\{center\}|\\begin\{quote\}|\\end\{quote\}/g, '\n')
+        .replace(/\\begin\{itemize\}|\\end\{itemize\}/g, '\n')
+        .replace(/\\item\s+/g, '• ')
+        .replace(/\\\\/g, '\n')
+        .replace(/---/g, '—')
+        .replace(/--/g, '–')
+        .replace(/\\([%$&#_])/g, '$1');
+
+      const out = [];
+      const tokenRe = /\\ce\{([^}]*(?:\{[^}]*\}[^}]*)*)\}|\\textbf\{([^}]*)\}|\\(?:textit|emph)\{([^}]*)\}|\$\$([\s\S]*?)\$\$|\$([^$]+)\$|\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]/g;
+      let lastIdx = 0;
+      let m;
+      while ((m = tokenRe.exec(s)) !== null) {
+        if (m.index > lastIdx) {
+          out.push(s.slice(lastIdx, m.index));
+        }
+        if (m[1] !== undefined) {
+          out.push(...msConvertChemToPdfSpans(m[1]));
+        } else if (m[2] !== undefined) {
+          out.push({ text: msInlineLatexToPdfText(m[2]), bold: true });
+        } else if (m[3] !== undefined) {
+          out.push({ text: msInlineLatexToPdfText(m[3]), italics: true });
+        } else {
+          const mathInner = m[4] || m[5] || m[6] || m[7] || '';
+          out.push(...msConvertMathToPdfSpans(mathInner));
+        }
+        lastIdx = tokenRe.lastIndex;
+      }
+      if (lastIdx < s.length) {
+        out.push(s.slice(lastIdx));
+      }
+      return out.length === 1 && typeof out[0] === 'string' ? out[0] : out;
+    }
+
+    function msBuildPdfAnswerLines(count, widthPt) {
+      const n = Math.max(2, Math.min(24, Number(count) || 3));
+      const w = widthPt || 480;
+      const spacing = 20;
+      const canvas = [];
+      for (let i = 1; i <= n; i++) {
+        canvas.push({ type: 'line', x1: 0, y1: i * spacing, x2: w, y2: i * spacing, lineWidth: 0.6, lineColor: '#9CA3AF' });
+      }
+      return { canvas: canvas, margin: [0, 4, 0, 8] };
+    }
+
+    function msBuildPdfAnswerBox(heightMm, widthPt) {
+      const hPt = Math.round(Math.max(18, Math.min(120, Number(heightMm) || 30)) * 2.8346);
+      const w = widthPt || 480;
+      return {
+        canvas: [{ type: 'rect', x: 0, y: 0, w: w, h: hPt, lineWidth: 0.8, lineColor: '#6B7280' }],
+        margin: [0, 6, 0, 8]
+      };
+    }
+
+    function msBuildPdfPipeTable(raw, caption) {
+      const lines = String(raw || '').split('\n').map((l) => l.trim()).filter((l) => l && l.includes('|'));
+      if (lines.length === 0) return { text: msInlineLatexToPdfText(raw), margin: [0, 4, 0, 6] };
+      const rows = lines
+        .filter((l) => !/^\|?[\s:-]+\|[\s|:-]*$/.test(l))
+        .map((l) => l.replace(/^\||\|$/g, '').split('|').map((c) => c.trim()));
+      if (rows.length === 0) return { text: '' };
+
+      const colCount = rows[0].length;
+      const widths = Array(colCount).fill('*');
+      const body = rows.map((r, rIdx) => {
+        const padded = r.slice(0, colCount);
+        while (padded.length < colCount) padded.push('');
+        return padded.map((cell) => ({
+          text: msInlineLatexToPdfText(cell),
+          bold: rIdx === 0,
+          fillColor: rIdx === 0 ? '#F3F4F6' : null,
+          fontSize: rIdx === 0 ? 8.5 : 9,
+          margin: [3, 3, 3, 3]
+        }));
+      });
+
+      const stack = [];
+      if (caption) {
+        stack.push({ text: msInlineLatexToPdfText(caption), bold: true, fontSize: 8.5, margin: [0, 0, 0, 4] });
+      }
+      stack.push({
+        table: { headerRows: 1, dontBreakRows: true, widths: widths, body: body },
+        layout: {
+          hLineWidth: () => 0.6,
+          vLineWidth: () => 0.6,
+          hLineColor: () => '#374151',
+          vLineColor: () => '#374151'
+        }
+      });
+      return { stack: stack, unbreakable: true, margin: [0, 6, 0, 10] };
+    }
+
+    function msBuildPdfHeaderBlock(isMarkScheme) {
+      const modeBadgeMap = { worksheet: 'EXAM WORKSHEET', notes: 'STUDY NOTES', combined: 'NOTES & PRACTICE' };
+      const badgeText = isMarkScheme ? 'MARK SCHEME — CONFIDENTIAL' : (modeBadgeMap[msState.mode] || 'ASSESSMENT');
+      const rightMeta = [];
+      if (msState.syllabusCode) rightMeta.push({ text: msState.syllabusCode, fontSize: 8, color: '#374151', alignment: 'right' });
+      if (msState.studentName) rightMeta.push({ text: 'Student: ' + msState.studentName, fontSize: 8, bold: true, color: '#111827', alignment: 'right' });
+      if (msState.date) rightMeta.push({ text: msState.date, fontSize: 8, color: '#374151', alignment: 'right' });
+
+      return {
+        stack: [
+          { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 2, lineColor: '#000000' }], margin: [0, 0, 0, 7] },
+          {
+            columns: [
+              {
+                width: '*',
+                stack: [
+                  { text: msGetSyllabusHeader(msState.level), fontSize: 7.5, bold: true, color: '#374151', characterSpacing: 0.6 },
+                  { text: `${(msState.subject || 'SUBJECT').toUpperCase()} ${(msState.level || '').toUpperCase()}`.trim(), fontSize: 14, bold: true, color: '#000000', margin: [0, 2, 0, 2] },
+                  { text: msState.topic || '', fontSize: 10, color: '#1F2937' }
+                ]
+              },
+              {
+                width: 'auto',
+                stack: [
+                  {
+                    table: {
+                      body: [[{
+                        text: badgeText,
+                        fontSize: 7.5,
+                        bold: true,
+                        color: isMarkScheme ? '#FFFFFF' : '#000000',
+                        fillColor: isMarkScheme ? '#111827' : '#FFFFFF',
+                        margin: [5, 2, 5, 2]
+                      }]]
+                    },
+                    layout: { hLineWidth: () => 1.2, vLineWidth: () => 1.2, hLineColor: () => '#000000', vLineColor: () => '#000000' },
+                    alignment: 'right',
+                    margin: [0, 0, 0, 4]
+                  },
+                  ...rightMeta
+                ]
+              }
+            ],
+            columnGap: 12
+          },
+          { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 1, lineColor: '#000000' }], margin: [0, 7, 0, 10] }
+        ]
+      };
+    }
+
+    function msBuildPdfStudentMetaGrid(totalMarks) {
+      if (msState.mode === 'notes') return null;
+      const stuVal = msState.studentName ? msState.studentName : '_______________________________';
+      const dateVal = msState.date ? msState.date : '_______________';
+      return {
+        table: {
+          widths: ['*', '*', '*'],
+          body: [
+            [
+              { colSpan: 2, text: [{ text: 'STUDENT NAME:  ', bold: true, fontSize: 7.5, color: '#374151' }, { text: stuVal, bold: Boolean(msState.studentName), fontSize: 9.5 }], margin: [6, 5, 6, 5] },
+              {},
+              { text: [{ text: 'DATE:  ', bold: true, fontSize: 7.5, color: '#374151' }, { text: dateVal, bold: Boolean(msState.date), fontSize: 9.5 }], margin: [6, 5, 6, 5] }
+            ],
+            [
+              { text: [{ text: 'TIME ALLOWED:  ', bold: true, fontSize: 7.5, color: '#374151' }, { text: `${msState.duration || 30} Minutes`, bold: true, fontSize: 8.5 }], fillColor: '#F9FAFB', margin: [6, 5, 6, 5] },
+              { text: [{ text: 'TOTAL MARKS:  ', bold: true, fontSize: 7.5, color: '#374151' }, { text: `${totalMarks} Marks`, bold: true, fontSize: 8.5 }], fillColor: '#F9FAFB', margin: [6, 5, 6, 5] },
+              { text: [{ text: 'SCORE:  ', bold: true, fontSize: 7.5, color: '#374151' }, { text: `______ / ${totalMarks}`, bold: true, fontSize: 8.5 }], fillColor: '#F9FAFB', margin: [6, 5, 6, 5] }
+            ]
+          ]
+        },
+        layout: {
+          hLineWidth: (i, node) => (i === 0 || i === node.table.body.length) ? 1 : 0.6,
+          vLineWidth: (i, node) => (i === 0 || i === node.table.widths.length) ? 1 : 0.6,
+          hLineColor: (i, node) => (i === 0 || i === node.table.body.length) ? '#000000' : '#9CA3AF',
+          vLineColor: (i, node) => (i === 0 || i === node.table.widths.length) ? '#000000' : '#D1D5DB'
+        },
+        margin: [0, 0, 0, 14]
+      };
+    }
+
+    function buildMaterialPdfDocDefinition() {
+      const src = String(msState.latex || '').replace(/\\meta\{[^}]*\}/g, '').trim();
+      const tokenRegex = /\\(?:pagebreak|newpage)\b|\\section\{([^}]+)\}(?:\[(\d+)\])?|\\begin\{(concept|formula|example|examtip|table|mcq|question)\}(?:\[(\d+)\])?([\s\S]*?)\\end\{\3\}/g;
+
+      let detectedMarks = 0;
+      let qCounter = 0;
+      const studentNodes = [];
+      const markSchemeItems = [];
+      let pendingSectionNode = null;
+
+      const pushStudentBlock = (node) => {
+        if (!node) return;
+        if (pendingSectionNode) {
+          studentNodes.push({ stack: [pendingSectionNode, node], unbreakable: true });
+          pendingSectionNode = null;
+        } else {
+          studentNodes.push(node);
+        }
+      };
+
+      const extractSpaceBlocks = (text, defaultMarks, widthPt) => {
+        const spaceNodes = [];
+        let cleaned = String(text || '');
+        cleaned = cleaned.replace(/\\answerlines\{(\d+|auto)\}/gi, (_, n) => {
+          const req = n.toLowerCase() === 'auto' ? 0 : Number(n);
+          const lines = Math.max(3, Math.min(24, Math.max(req, defaultMarks * 3)));
+          spaceNodes.push(msBuildPdfAnswerLines(lines, widthPt));
+          return '';
+        });
+        cleaned = cleaned.replace(/\\answerbox\{(\d+)\}/g, (_, h) => {
+          spaceNodes.push(msBuildPdfAnswerBox(h, widthPt));
+          return '';
+        });
+        return { cleaned: cleaned.trim(), spaceNodes };
+      };
+
+      let match;
+      while ((match = tokenRegex.exec(src)) !== null) {
+        if (match[0] === '\\pagebreak' || match[0] === '\\newpage') {
+          if (pendingSectionNode) { studentNodes.push(pendingSectionNode); pendingSectionNode = null; }
+          studentNodes.push({ text: '', pageBreak: 'after' });
+          continue;
+        }
+        if (match[1]) {
+          if (pendingSectionNode) { studentNodes.push(pendingSectionNode); pendingSectionNode = null; }
+          const secTitle = match[1].trim().toUpperCase();
+          const secMarks = match[2];
+          pendingSectionNode = {
+            stack: [
+              {
+                columns: [
+                  { text: secTitle, fontSize: 10, bold: true, color: '#000000', width: '*' },
+                  secMarks ? { text: `[${secMarks} ${Number(secMarks) === 1 ? 'Mark' : 'Marks'}]`, fontSize: 9, bold: true, color: '#111827', width: 'auto', alignment: 'right' } : { text: '', width: 0 }
+                ],
+                margin: [0, 12, 0, 3]
+              },
+              { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 1.2, lineColor: '#000000' }], margin: [0, 0, 0, 8] }
+            ]
+          };
+          continue;
+        }
+
+        const env = match[3];
+        const envMarks = match[4] ? Number(match[4]) : null;
+        let envTitle = '';
+        let inner = (match[5] || '').trim();
+        if (['concept', 'formula', 'example', 'table'].includes(env)) {
+          const ex = msExtractOptionalBraceArg(inner);
+          envTitle = ex.title;
+          inner = ex.rest;
+        }
+
+        if (env === 'concept' || env === 'formula' || env === 'examtip') {
+          if (env === 'examtip' && msState.mode !== 'notes') continue;
+          const tagLabel = env === 'concept' ? 'CONCEPT' : (env === 'formula' ? 'FORMULA' : 'EXAM TIP');
+          const bg = env === 'formula' ? '#F3F4F6' : (env === 'examtip' ? '#F9FAFB' : '#FFFFFF');
+          const box = {
+            table: {
+              widths: ['*'],
+              body: [[{
+                stack: [
+                  { text: `${tagLabel}  ·  ${(envTitle || (env === 'examtip' ? 'Examiner Guidance' : 'Key Note')).toUpperCase()}`, fontSize: 8.5, bold: true, color: '#000000', margin: [0, 0, 0, 4] },
+                  { text: msInlineLatexToPdfText(inner), fontSize: 9.8, lineHeight: 1.35 }
+                ],
+                fillColor: bg,
+                margin: [8, 6, 8, 6]
+              }]]
+            },
+            layout: {
+              hLineWidth: () => 0.7,
+              vLineWidth: (i) => i === 0 ? 2.5 : 0.7,
+              hLineColor: () => '#9CA3AF',
+              vLineColor: (i) => i === 0 ? '#000000' : '#9CA3AF'
+            },
+            unbreakable: true,
+            margin: [0, 4, 0, 10]
+          };
+          pushStudentBlock(box);
+        } else if (env === 'example') {
+          const parts = inner.split(/\\solution\b/);
+          const qText = (parts[0] || '').trim();
+          const solText = (parts[1] || '').trim();
+          const boxStack = [
+            { text: `EXAMPLE  ·  ${(envTitle || 'Worked Example').toUpperCase()}`, fontSize: 8.5, bold: true, color: '#000000', margin: [0, 0, 0, 4] },
+            { text: msInlineLatexToPdfText(qText), fontSize: 9.8, lineHeight: 1.35 }
+          ];
+          if (solText) {
+            boxStack.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: 495, y2: 0, lineWidth: 0.6, dash: { length: 2 }, lineColor: '#6B7280' }], margin: [0, 6, 0, 5] });
+            boxStack.push({ text: 'SOLUTION', fontSize: 8, bold: true, color: '#374151', margin: [0, 0, 0, 3] });
+            boxStack.push({ text: msInlineLatexToPdfText(solText), fontSize: 9.6, lineHeight: 1.35 });
+          }
+          pushStudentBlock({
+            table: { widths: ['*'], body: [[{ stack: boxStack, margin: [8, 6, 8, 6] }]] },
+            layout: { hLineWidth: () => 0.7, vLineWidth: () => 0.7, hLineColor: () => '#6B7280', vLineColor: () => '#6B7280' },
+            unbreakable: true,
+            margin: [0, 4, 0, 10]
+          });
+        } else if (env === 'table') {
+          pushStudentBlock(msBuildPdfPipeTable(inner, envTitle));
+        } else if (env === 'mcq') {
+          qCounter += 1;
+          const pts = envMarks || 1;
+          detectedMarks += pts;
+          let msText = '';
+          const withoutMs = inner.replace(/\\begin\{ms\}([\s\S]*?)\\end\{ms\}/, (_, b) => { msText = b.trim(); return ''; }).trim();
+          const choices = [];
+          const choicePos = [];
+          const cRe = /\\choice\{/g;
+          let cm;
+          while ((cm = cRe.exec(withoutMs)) !== null) {
+            let i = cm.index + cm[0].length, depth = 1;
+            while (i < withoutMs.length && depth > 0) {
+              if (withoutMs[i] === '{') depth++;
+              else if (withoutMs[i] === '}') depth--;
+              i++;
+            }
+            choices.push(withoutMs.slice(cm.index + cm[0].length, i - 1).trim());
+            choicePos.push([cm.index, i]);
+          }
+          const stem = choicePos.length > 0 ? withoutMs.slice(0, choicePos[0][0]).trim() : withoutMs;
+          const isLong = choices.some((c) => c.length > 38);
+          const letters = ['A', 'B', 'C', 'D', 'E'];
+
+          const choiceNodes = [];
+          if (isLong) {
+            choices.forEach((c, idx) => {
+              choiceNodes.push({
+                columns: [
+                  { text: `${letters[idx] || idx + 1}.`, width: 18, bold: true, fontSize: 9.5 },
+                  { text: msInlineLatexToPdfText(c), width: '*', fontSize: 9.5, lineHeight: 1.3 }
+                ],
+                margin: [22, 3, 0, 2]
+              });
+            });
+          } else {
+            for (let i = 0; i < choices.length; i += 2) {
+              const leftC = {
+                width: '*',
+                columns: [
+                  { text: `${letters[i]}.`, width: 18, bold: true, fontSize: 9.5 },
+                  { text: msInlineLatexToPdfText(choices[i]), width: '*', fontSize: 9.5 }
+                ]
+              };
+              const rightC = choices[i + 1] !== undefined ? {
+                width: '*',
+                columns: [
+                  { text: `${letters[i + 1]}.`, width: 18, bold: true, fontSize: 9.5 },
+                  { text: msInlineLatexToPdfText(choices[i + 1]), width: '*', fontSize: 9.5 }
+                ]
+              } : { width: '*', text: '' };
+              choiceNodes.push({ columns: [leftC, rightC], columnGap: 14, margin: [22, 4, 0, 2] });
+            }
+          }
+
+          pushStudentBlock({
+            stack: [
+              {
+                columns: [
+                  { text: `${qCounter}.`, width: 20, bold: true, fontSize: 10 },
+                  { text: msInlineLatexToPdfText(stem), width: '*', fontSize: 10, lineHeight: 1.35 },
+                  { text: `[${pts}]`, width: 28, bold: true, fontSize: 9, alignment: 'right' }
+                ],
+                columnGap: 4
+              },
+              ...choiceNodes
+            ],
+            unbreakable: true,
+            margin: [0, 0, 0, 14]
+          });
+          if (msText) markSchemeItems.push({ label: `Q${qCounter}`, marks: pts, body: msText });
+        } else if (env === 'question') {
+          qCounter += 1;
+          const currentQ = qCounter;
+          const partRegex = /\\begin\{part\}(?:\[(\d+)\])?([\s\S]*?)\\end\{part\}/g;
+          const hasParts = partRegex.test(inner);
+          partRegex.lastIndex = 0;
+
+          if (hasParts) {
+            const firstPartIdx = inner.indexOf('\\begin{part}');
+            const stemRaw = inner.slice(0, firstPartIdx).trim();
+            const subLetters = 'abcdefghij';
+            const partBlocks = [];
+            let pIdx = 0;
+            let pm;
+            while ((pm = partRegex.exec(inner)) !== null) {
+              const pMarks = pm[1] ? Number(pm[1]) : 1;
+              detectedMarks += pMarks;
+              const letter = subLetters[pIdx] || `${pIdx + 1}`;
+              pIdx += 1;
+              let pBody = pm[2].trim();
+              let pMs = '';
+              pBody = pBody.replace(/\\begin\{ms\}([\s\S]*?)\\end\{ms\}/, (_, b) => { pMs = b.trim(); return ''; }).trim();
+              const sp = extractSpaceBlocks(pBody, pMarks, 455);
+              partBlocks.push({
+                stack: [
+                  {
+                    columns: [
+                      { text: `(${letter})`, width: 22, bold: true, fontSize: 9.5 },
+                      { stack: [{ text: msInlineLatexToPdfText(sp.cleaned), fontSize: 10, lineHeight: 1.35 }, ...sp.spaceNodes], width: '*' },
+                      { text: `[${pMarks}]`, width: 28, bold: true, fontSize: 9, alignment: 'right' }
+                    ],
+                    columnGap: 4
+                  }
+                ],
+                unbreakable: true,
+                margin: [18, 6, 0, 8]
+              });
+              if (pMs) markSchemeItems.push({ label: `Q${currentQ}(${letter})`, marks: pMarks, body: pMs });
+            }
+
+            const stemNode = {
+              columns: [
+                { text: `${currentQ}.`, width: 20, bold: true, fontSize: 10 },
+                { text: msInlineLatexToPdfText(stemRaw), width: '*', fontSize: 10, lineHeight: 1.35 }
+              ],
+              columnGap: 4,
+              margin: [0, 0, 0, 4]
+            };
+
+            // Keep Question stem + first subpart together (and attached to any pending Section header)
+            if (partBlocks.length > 0) {
+              pushStudentBlock({ stack: [stemNode, partBlocks[0]], unbreakable: true });
+              for (let k = 1; k < partBlocks.length; k++) {
+                studentNodes.push(partBlocks[k]);
+              }
+            } else {
+              pushStudentBlock(stemNode);
+            }
+          } else {
+            const pts = envMarks || 2;
+            detectedMarks += pts;
+            let qBody = inner;
+            let qMs = '';
+            qBody = qBody.replace(/\\begin\{ms\}([\s\S]*?)\\end\{ms\}/, (_, b) => { qMs = b.trim(); return ''; }).trim();
+            const sp = extractSpaceBlocks(qBody, pts, 475);
+            pushStudentBlock({
+              columns: [
+                { text: `${currentQ}.`, width: 20, bold: true, fontSize: 10 },
+                { stack: [{ text: msInlineLatexToPdfText(sp.cleaned), fontSize: 10, lineHeight: 1.35 }, ...sp.spaceNodes], width: '*' },
+                { text: `[${pts}]`, width: 28, bold: true, fontSize: 9, alignment: 'right' }
+              ],
+              columnGap: 4,
+              unbreakable: true,
+              margin: [0, 0, 0, 14]
+            });
+            if (qMs) markSchemeItems.push({ label: `Q${currentQ}`, marks: pts, body: qMs });
+          }
+        }
+      }
+      if (pendingSectionNode) { studentNodes.push(pendingSectionNode); pendingSectionNode = null; }
+
+      const displayMarks = detectedMarks > 0 ? detectedMarks : Number(msState.targetMarks || 0);
+      const buildMsNodes = (withPageBreak) => {
+        const nodes = [];
+        if (withPageBreak && msState.duplex) {
+          nodes.push({
+            text: 'THIS PAGE IS INTENTIONALLY LEFT BLANK FOR DUPLEX PRINTING',
+            alignment: 'center',
+            color: '#9CA3AF',
+            fontSize: 8.5,
+            margin: [0, 320, 0, 0],
+            pageBreak: 'before'
+          });
+        }
+        const hdr = msBuildPdfHeaderBlock(true);
+        if (withPageBreak) hdr.pageBreak = 'before';
+        nodes.push(hdr);
+        nodes.push({
+          columns: [
+            { text: 'MARKING GUIDANCE & SOLUTIONS', fontSize: 10, bold: true, width: '*' },
+            { text: `[${displayMarks} Marks Total]`, fontSize: 9, bold: true, width: 'auto', alignment: 'right' }
+          ],
+          margin: [0, 0, 0, 4]
+        });
+        nodes.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 1.2, lineColor: '#000000' }], margin: [0, 0, 0, 10] });
+
+        if (markSchemeItems.length === 0) {
+          nodes.push({ text: 'No \\begin{ms}...\\end{ms} blocks found in the current LaTeX source.', italics: true, color: '#6B7280', alignment: 'center', margin: [0, 16, 0, 16] });
+        } else {
+          markSchemeItems.forEach((item) => {
+            nodes.push({
+              table: {
+                widths: ['*'],
+                body: [[{
+                  stack: [
+                    {
+                      columns: [
+                        { text: item.label, bold: true, fontSize: 8.5, width: '*' },
+                        { text: `[${item.marks} ${item.marks === 1 ? 'mark' : 'marks'}]`, bold: true, fontSize: 8.5, width: 'auto', alignment: 'right' }
+                      ],
+                      margin: [0, 0, 0, 4]
+                    },
+                    { text: msInlineLatexToPdfText(item.body), fontSize: 9.5, lineHeight: 1.35 }
+                  ],
+                  fillColor: '#F9FAFB',
+                  margin: [8, 6, 8, 6]
+                }]]
+              },
+              layout: {
+                hLineWidth: () => 0.6,
+                vLineWidth: (i) => i === 0 ? 2.5 : 0.6,
+                hLineColor: () => '#D1D5DB',
+                vLineColor: (i) => i === 0 ? '#000000' : '#D1D5DB'
+              },
+              unbreakable: true,
+              margin: [0, 0, 0, 8]
+            });
+          });
+        }
+        return nodes;
+      };
+
+      const content = [];
+      if (msState.view === 'markscheme') {
+        content.push(...buildMsNodes(false));
+      } else {
+        content.push(msBuildPdfHeaderBlock(false));
+        const metaGrid = msBuildPdfStudentMetaGrid(displayMarks);
+        if (metaGrid) content.push(metaGrid);
+        content.push(...studentNodes);
+        if (msState.view === 'full') {
+          content.push(...buildMsNodes(true));
+        }
+      }
+
+      const footerLeft = msGetFooterSyllabusLabel();
+      return {
+        pageSize: 'A4',
+        pageMargins: [40, 38, 40, 52],
+        defaultStyle: { font: 'Roboto', fontSize: 10, color: '#111827' },
+        footer: function(currentPage, pageCount) {
+          return {
+            margin: [40, 8, 40, 0],
+            stack: [
+              { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.6, lineColor: '#9CA3AF' }], margin: [0, 0, 0, 5] },
+              {
+                columns: [
+                  { text: footerLeft, fontSize: 8, color: '#4B5563', width: '*' },
+                  { text: `Page ${currentPage} of ${pageCount}`, fontSize: 8, color: '#4B5563', width: 'auto', alignment: 'right' }
+                ]
+              }
+            ]
+          };
+        },
+        content: content
+      };
+    }
+
+    function msDownloadPdf() {
+      if (typeof window.pdfMake === 'undefined') {
+        showToast('PDF engine (pdfmake) is still loading — please wait a second and try again.', true);
+        return;
+      }
       const btn = document.getElementById('ms-btn-dl-pdf');
       btn.disabled = true;
       btn.textContent = 'Building PDF...';
       try {
-        const { pdf, smartName } = await msBuildPdfWithFooters();
-        pdf.save(smartName + '.pdf');
-        showToast(`Downloaded ${smartName}.pdf`);
+        const smartName = msGetFilename();
+        const docDef = buildMaterialPdfDocDefinition();
+        window.pdfMake.createPdf(docDef).download(smartName + '.pdf');
+        showToast(`Downloaded ${smartName}.pdf (vector text PDF)`);
       } catch (err) {
         showToast((err && err.message) || 'PDF download failed.', true);
       } finally {
@@ -6418,56 +7005,63 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       }
     }
 
-    async function msSavePdfToDrive() {
+    function msSavePdfToDrive() {
+      if (typeof window.pdfMake === 'undefined') {
+        showToast('PDF engine (pdfmake) is still loading — please wait a second and try again.', true);
+        return;
+      }
       const btn = document.getElementById('ms-btn-save-pdf');
       btn.disabled = true;
-      btn.textContent = 'Rendering PDF...';
+      btn.textContent = 'Building PDF...';
 
       try {
-        const { pdf } = await msBuildPdfWithFooters();
-        const dataUri = pdf.output('datauristring');
-        const base64 = String(dataUri || '').split(',')[1] || '';
-        if (!base64) throw new Error('Failed to encode PDF data.');
-
-        btn.textContent = 'Saving to Drive...';
+        const docDef = buildMaterialPdfDocDefinition();
         const activeSyl = msGetActiveSyllabus();
-
-        google.script.run
-          .withSuccessHandler((res) => {
+        window.pdfMake.createPdf(docDef).getBase64((base64) => {
+          if (!base64) {
             btn.disabled = false;
             btn.textContent = 'Save PDF to Drive';
-            if (res && res.entry && typeof msDirUpsertEntry === 'function') {
-              msDirUpsertEntry(res.entry);
-            }
-            showToast(
-              (res && res.message) || 'Saved PDF to Drive!',
-              false,
-              res && res.fileUrl ? res.fileUrl : '',
-              'Open in Drive ↗'
-            );
-          })
-          .withFailureHandler((err) => {
-            btn.disabled = false;
-            btn.textContent = 'Save PDF to Drive';
-            showToast((err && err.message) || 'Failed to save PDF to Drive.', true);
-          })
-          .saveMaterialToDrive({
-            pdfBase64: base64,
-            studentName: msState.studentName || '',
-            date: msState.date || msGetTodayHk(),
-            level: msState.level || '',
-            subject: msState.subject || '',
-            syllabusId: msState.syllabusId || '',
-            syllabusName: activeSyl ? activeSyl.name : '',
-            syllabusCode: msState.syllabusCode || '',
-            topic: msState.topic || '',
-            mode: msState.mode || 'combined',
-            view: msState.view || 'student'
-          });
+            showToast('Failed to encode PDF data.', true);
+            return;
+          }
+          btn.textContent = 'Saving to Drive...';
+          google.script.run
+            .withSuccessHandler((res) => {
+              btn.disabled = false;
+              btn.textContent = 'Save PDF to Drive';
+              if (res && res.entry && typeof msDirUpsertEntry === 'function') {
+                msDirUpsertEntry(res.entry);
+              }
+              showToast(
+                (res && res.message) || 'Saved PDF to Drive!',
+                false,
+                res && res.fileUrl ? res.fileUrl : '',
+                'Open in Drive ↗'
+              );
+            })
+            .withFailureHandler((err) => {
+              btn.disabled = false;
+              btn.textContent = 'Save PDF to Drive';
+              showToast((err && err.message) || 'Failed to save PDF to Drive.', true);
+            })
+            .saveMaterialToDrive({
+              pdfBase64: base64,
+              studentName: msState.studentName || '',
+              date: msState.date || msGetTodayHk(),
+              level: msState.level || '',
+              subject: msState.subject || '',
+              syllabusId: msState.syllabusId || '',
+              syllabusName: activeSyl ? activeSyl.name : '',
+              syllabusCode: msState.syllabusCode || '',
+              topic: msState.topic || '',
+              mode: msState.mode || 'combined',
+              view: msState.view || 'student'
+            });
+        });
       } catch (err) {
         btn.disabled = false;
         btn.textContent = 'Save PDF to Drive';
-        showToast((err && err.message) || 'PDF rendering failed.', true);
+        showToast((err && err.message) || 'PDF generation failed.', true);
       }
     }
 
@@ -6476,11 +7070,8 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       if (!previewEl) return;
       const smartTitle = msGetFilename();
 
-      // Open a clean top-level print window so Chrome uses <title> as the exact PDF filename
-      // and excludes the iframe chrome & Test Mode banner completely.
       const printWin = window.open('', '_blank', 'width=900,height=1050');
       if (!printWin) {
-        // Fallback if browser blocks popups
         const originalTitle = document.title;
         document.title = smartTitle;
         document.body.classList.add('ms-printing');
@@ -6503,6 +7094,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
   <style>
     ${mainStyles}
     body { display: block !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
+    .test-mode-banner { display: none !important; }
     #ms-a4-preview.ms-a4-sheet { box-shadow: none !important; border: none !important; padding: 0 !important; max-width: none !important; min-height: auto !important; margin: 0 !important; }
     #ms-a4-preview .exam-footer { display: none !important; }
     #ms-a4-preview .page-break-before { page-break-before: always !important; break-before: page !important; border-top: none !important; margin-top: 0 !important; padding-top: 0 !important; }
@@ -6512,6 +7104,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
 <body class="ms-printing ${duplexCls}">
   <div id="ms-a4-preview" class="ms-a4-sheet">${previewEl.innerHTML}</div>
   <script>
+    window.addEventListener('afterprint', function() { window.close(); });
     window.addEventListener('load', function() {
       var trigger = function() { setTimeout(function() { window.focus(); window.print(); }, 250); };
       if (document.fonts && document.fonts.ready) { document.fonts.ready.then(trigger); } else { trigger(); }
