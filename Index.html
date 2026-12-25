@@ -8,6 +8,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/mhchem.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="if(window._msRerenderMath)window._msRerenderMath()"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <style>
     :root {
       --ntk-red: #A60B2B;
@@ -805,7 +806,7 @@
       <div class="brand-text">
         <div class="brand-title">Daily Work Hub</div>
         <div class="brand-sub">NTK Academic Group</div>
-        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.26</div>
+        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.27</div>
       </div>
     </div>
     <nav class="nav" id="sidebarNav">
@@ -1893,6 +1894,7 @@
           </label>
           <button class="btn" id="ms-btn-drive" type="button" onclick="msSaveToDrive()">Save .tex to Drive</button>
           <button class="btn" type="button" onclick="msDownloadTex()">Export .tex</button>
+          <button class="btn btn-soft" id="ms-btn-save-pdf" type="button" onclick="msSavePdfToDrive()">Save PDF to Drive</button>
           <button class="btn btn-primary" type="button" onclick="msPrintPdf()">Print / Save PDF</button>
         </div>
       </header>
@@ -1968,11 +1970,18 @@
               <input id="ms-inp-topic" type="text" value="S1.5 — Ideal gases" oninput="msSyncStateFromInputs()" />
             </div>
 
-            <div class="ms-grid-3" style="margin-bottom:0;">
+            <div class="ms-grid-2" style="margin-bottom:7px;">
               <div class="ms-field">
-                <label for="ms-inp-date">Date</label>
+                <label for="ms-inp-student">Student Name (Optional)</label>
+                <input id="ms-inp-student" type="text" placeholder="Blank = General / Class" oninput="msSyncStateFromInputs()" />
+              </div>
+              <div class="ms-field">
+                <label for="ms-inp-date">Date (HKT)</label>
                 <input id="ms-inp-date" type="date" oninput="msSyncStateFromInputs()" />
               </div>
+            </div>
+
+            <div class="ms-grid-2" style="margin-bottom:0;">
               <div class="ms-field">
                 <label for="ms-inp-duration">Duration (m)</label>
                 <input id="ms-inp-duration" type="number" min="5" max="180" value="30" oninput="msSyncStateFromInputs()" />
@@ -2034,6 +2043,26 @@
               </ul>
             </div>
             <div id="settingsTestStatusPill" class="badge badge-sent" style="font-size:13px; padding:6px 14px;">LIVE MODE</div>
+          </div>
+        </section>
+
+        <!-- Card 1B: Teaching Materials Drive Root Folder -->
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Teaching Materials Root Folder (Material Studio Drive Auto-Filing)</h2>
+            <a id="settingsMaterialsFolderLink" href="https://drive.google.com/drive/folders/1ufMso580_PNrpCI4Yvgml7ug9nV-B7pw" target="_blank" rel="noopener" class="btn btn-sm" style="text-decoration:none;">Open Folder &#8599;</a>
+          </div>
+          <div class="card-body">
+            <div class="controls-row">
+              <div class="field" style="flex:1; min-width:260px;">
+                <label for="settingsMaterialsFolderInput">Google Drive Folder URL or Folder ID</label>
+                <input id="settingsMaterialsFolderInput" type="text" placeholder="https://drive.google.com/drive/folders/..." />
+              </div>
+              <button class="btn btn-primary" id="saveMaterialsFolderBtn" type="button" onclick="saveMaterialsFolderUi()">Save Folder</button>
+            </div>
+            <div style="font-size:12px; color:#6B7280; margin-top:7px;">
+              Material Studio auto-routes saved PDFs into curriculum subfolders (<code>IBDP Chemistry</code>, <code>GCE AL Chemistry</code>, <code>IGCSE Sciences</code>) or <code>_TEST</code> when Test Mode is ON.
+            </div>
           </div>
         </section>
 
@@ -2470,12 +2499,16 @@
       document.getElementById('sidebar').classList.toggle('collapsed');
     }
 
-    function showToast(msg, isError = false) {
+    function showToast(msg, isError = false, linkUrl = '', linkLabel = '') {
       const el = document.getElementById('toast');
-      el.textContent = msg;
+      if (linkUrl) {
+        el.innerHTML = `${escapeHtml(msg)} <a href="${escapeHtml(linkUrl)}" target="_blank" rel="noopener" style="color:#FDE68A; font-weight:700; text-decoration:underline; margin-left:6px; white-space:nowrap;">${escapeHtml(linkLabel || 'Open in Drive ↗')}</a>`;
+      } else {
+        el.textContent = msg;
+      }
       el.className = 'toast show' + (isError ? ' error' : '');
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => { el.className = 'toast'; }, 4500);
+      window._toastTimer = setTimeout(() => { el.className = 'toast'; }, linkUrl ? 9000 : 4500);
     }
 
     function escapeHtml(str) {
@@ -5218,6 +5251,21 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
 \\end{examtip}`
     };
 
+    function msGetTodayHk() {
+      try {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Hong_Kong',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        }).formatToParts(new Date());
+        const map = {};
+        parts.forEach((p) => { map[p.type] = p.value; });
+        if (map.year && map.month && map.day) return `${map.year}-${map.month}-${map.day}`;
+      } catch (e) {}
+      return new Date().toISOString().slice(0, 10);
+    }
+
     const msState = {
       initialized: false,
       view: 'student',
@@ -5229,7 +5277,8 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       syllabusCode: 'S1.5',
       topic: 'S1.5 — Ideal gases',
       classCode: '',
-      date: new Date().toISOString().slice(0, 10),
+      studentName: '',
+      date: msGetTodayHk(),
       duration: 30,
       targetMarks: 12,
       latex: MS_SAMPLES.combined,
@@ -5502,7 +5551,9 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         topicSel.value = map[msState.syllabusCode] ? msState.syllabusCode : '';
       }
       document.getElementById('ms-inp-topic').value = msState.topic || '';
-      document.getElementById('ms-inp-date').value = msState.date || '';
+      const stuEl = document.getElementById('ms-inp-student');
+      if (stuEl) stuEl.value = msState.studentName || '';
+      document.getElementById('ms-inp-date').value = msState.date || msGetTodayHk();
       document.getElementById('ms-inp-duration').value = msState.duration || 30;
       document.getElementById('ms-inp-marks').value = msState.targetMarks || 0;
       document.getElementById('ms-latex-input').value = msState.latex || '';
@@ -5516,7 +5567,8 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       msState.subject = document.getElementById('ms-inp-subject').value;
       msState.syllabusCode = document.getElementById('ms-inp-code').value;
       msState.topic = document.getElementById('ms-inp-topic').value;
-      msState.date = document.getElementById('ms-inp-date').value;
+      msState.studentName = (document.getElementById('ms-inp-student')?.value || '').trim();
+      msState.date = document.getElementById('ms-inp-date').value || msGetTodayHk();
       msState.duration = Number(document.getElementById('ms-inp-duration').value || 30);
       msState.targetMarks = Number(document.getElementById('ms-inp-marks').value || 0);
       msRender();
@@ -5960,12 +6012,21 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
     function msBuildHeaderHtml(isMarkScheme) {
       const modeBadgeMap = { worksheet: 'EXAM WORKSHEET', notes: 'STUDY NOTES', combined: 'NOTES & PRACTICE' };
       const badgeText = isMarkScheme ? 'MARK SCHEME — CONFIDENTIAL' : (modeBadgeMap[msState.mode] || 'ASSESSMENT');
-      return `<div class="exam-header"><div class="exam-header-left"><div class="exam-syllabus-kicker">${escapeHtml(msGetSyllabusHeader(msState.level))}</div><div class="exam-main-title">${escapeHtml((msState.subject || 'SUBJECT').toUpperCase())} ${escapeHtml((msState.level || '').toUpperCase())}</div><div class="exam-topic-sub">${escapeHtml(msState.topic || '')}</div></div><div class="exam-header-right"><div class="exam-doc-badge ${isMarkScheme ? 'ms-badge' : ''}">${badgeText}</div><div class="exam-spec-meta">${msState.syllabusCode ? `<div>${escapeHtml(msState.syllabusCode)}</div>` : ''}<div>${escapeHtml(msState.date || '')}</div></div></div></div>`;
+      const studentMeta = msState.studentName
+        ? `<div><strong>Student:</strong> ${escapeHtml(msState.studentName)}</div>`
+        : '';
+      return `<div class="exam-header"><div class="exam-header-left"><div class="exam-syllabus-kicker">${escapeHtml(msGetSyllabusHeader(msState.level))}</div><div class="exam-main-title">${escapeHtml((msState.subject || 'SUBJECT').toUpperCase())} ${escapeHtml((msState.level || '').toUpperCase())}</div><div class="exam-topic-sub">${escapeHtml(msState.topic || '')}</div></div><div class="exam-header-right"><div class="exam-doc-badge ${isMarkScheme ? 'ms-badge' : ''}">${badgeText}</div><div class="exam-spec-meta">${msState.syllabusCode ? `<div>${escapeHtml(msState.syllabusCode)}</div>` : ''}${studentMeta}<div>${escapeHtml(msState.date || '')}</div></div></div></div>`;
     }
 
     function msBuildMetaGridHtml(totalMarks) {
       if (msState.mode === 'notes') return '';
-      return `<div class="student-meta-grid"><div class="meta-row meta-row-top"><div class="meta-cell"><span class="meta-label">Student Name</span><span class="meta-fill-line"></span></div><div class="meta-cell"><span class="meta-label">Date</span><span class="meta-fill-line"></span></div></div><div class="meta-row"><div class="meta-cell"><span class="meta-label">Time Allowed</span><span class="meta-value">${escapeHtml(String(msState.duration || 30))} Minutes</span></div><div class="meta-cell"><span class="meta-label">Total Marks</span><span class="meta-value">${totalMarks} Marks</span></div><div class="meta-cell"><span class="meta-label">Score</span><span class="meta-value">______ / ${totalMarks}</span></div></div></div>`;
+      const stuCellVal = msState.studentName
+        ? `<span class="meta-value">${escapeHtml(msState.studentName)}</span>`
+        : `<span class="meta-fill-line"></span>`;
+      const dateCellVal = msState.date
+        ? `<span class="meta-value">${escapeHtml(msState.date)}</span>`
+        : `<span class="meta-fill-line"></span>`;
+      return `<div class="student-meta-grid"><div class="meta-row meta-row-top"><div class="meta-cell"><span class="meta-label">Student Name</span>${stuCellVal}</div><div class="meta-cell"><span class="meta-label">Date</span>${dateCellVal}</div></div><div class="meta-row"><div class="meta-cell"><span class="meta-label">Time Allowed</span><span class="meta-value">${escapeHtml(String(msState.duration || 30))} Minutes</span></div><div class="meta-cell"><span class="meta-label">Total Marks</span><span class="meta-value">${totalMarks} Marks</span></div><div class="meta-cell"><span class="meta-label">Score</span><span class="meta-value">______ / ${totalMarks}</span></div></div></div>`;
     }
 
     function msBuildMarkSchemeHtml(items, totalMarks, asStandalone) {
@@ -6101,6 +6162,100 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         .saveMaterialStudioTexToDrive({ filename: msGetFilename(), content: headerComment + msState.latex });
     }
 
+    async function msSavePdfToDrive() {
+      const btn = document.getElementById('ms-btn-save-pdf');
+      const previewEl = document.getElementById('ms-a4-preview');
+      if (!previewEl) return;
+      if (typeof window.html2pdf !== 'function') {
+        showToast('PDF engine is still loading — please wait a second and try again.', true);
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Rendering PDF...';
+
+      const prevShadow = previewEl.style.boxShadow;
+      const prevBorder = previewEl.style.border;
+      const prevMargin = previewEl.style.margin;
+
+      try {
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+        window._msRerenderMath();
+
+        previewEl.style.boxShadow = 'none';
+        previewEl.style.border = 'none';
+        previewEl.style.margin = '0';
+
+        const opt = {
+          margin: [10, 10, 12, 10],
+          filename: msGetFilename() + '.pdf',
+          image: { type: 'jpeg', quality: 0.96 },
+          html2canvas: {
+            scale: 2,
+            useCORS: true,
+            letterRendering: true,
+            scrollY: 0
+          },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+          pagebreak: {
+            mode: ['css', 'legacy'],
+            before: '.page-break-before',
+            avoid: ['.question-block', '.subpart-block', '.note-box', '.ms-card', '.exam-table-wrap']
+          }
+        };
+
+        const dataUri = await window.html2pdf().set(opt).from(previewEl).outputPdf('datauristring');
+        const base64 = String(dataUri || '').split(',')[1] || '';
+        if (!base64) throw new Error('Failed to encode PDF data.');
+
+        previewEl.style.boxShadow = prevShadow;
+        previewEl.style.border = prevBorder;
+        previewEl.style.margin = prevMargin;
+
+        btn.textContent = 'Saving to Drive...';
+        const activeSyl = msGetActiveSyllabus();
+
+        google.script.run
+          .withSuccessHandler((res) => {
+            btn.disabled = false;
+            btn.textContent = 'Save PDF to Drive';
+            showToast(
+              (res && res.message) || 'Saved PDF to Drive!',
+              false,
+              res && res.fileUrl ? res.fileUrl : '',
+              'Open in Drive ↗'
+            );
+          })
+          .withFailureHandler((err) => {
+            btn.disabled = false;
+            btn.textContent = 'Save PDF to Drive';
+            showToast((err && err.message) || 'Failed to save PDF to Drive.', true);
+          })
+          .saveMaterialToDrive({
+            pdfBase64: base64,
+            studentName: msState.studentName || '',
+            date: msState.date || msGetTodayHk(),
+            level: msState.level || '',
+            subject: msState.subject || '',
+            syllabusId: msState.syllabusId || '',
+            syllabusName: activeSyl ? activeSyl.name : '',
+            syllabusCode: msState.syllabusCode || '',
+            topic: msState.topic || '',
+            mode: msState.mode || 'combined',
+            view: msState.view || 'student'
+          });
+      } catch (err) {
+        previewEl.style.boxShadow = prevShadow;
+        previewEl.style.border = prevBorder;
+        previewEl.style.margin = prevMargin;
+        btn.disabled = false;
+        btn.textContent = 'Save PDF to Drive';
+        showToast((err && err.message) || 'PDF rendering failed.', true);
+      }
+    }
+
     function msPrintPdf() {
       const originalTitle = document.title;
       const suffix = msState.view === 'markscheme' ? '_MS' : msState.view === 'student' ? '_QP' : '_FULL';
@@ -6134,8 +6289,14 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
           if (!res || !res.ok) return;
           hubState.testMode = Boolean(res.testMode);
           hubState.testEmail = res.testEmail || 'jack.kwok@ntk.edu.hk';
+          hubState.materialsFolderUrl = res.materialsFolderUrl || '';
           hubState.staff = res.staff || [];
           hubState.tabPrefs = res.tabPrefs || [];
+
+          const mfInp = document.getElementById('settingsMaterialsFolderInput');
+          const mfLink = document.getElementById('settingsMaterialsFolderLink');
+          if (mfInp) mfInp.value = hubState.materialsFolderUrl;
+          if (mfLink && hubState.materialsFolderUrl) mfLink.href = hubState.materialsFolderUrl;
 
           applyTestModeUi();
           renderSidebarNav();
@@ -6179,6 +6340,27 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         })
         .withFailureHandler((err) => showToast((err && err.message) || 'Failed to toggle Test Mode.', true))
         .setTestMode(Boolean(nextVal));
+    }
+
+    function saveMaterialsFolderUi() {
+      const inp = document.getElementById('settingsMaterialsFolderInput');
+      const btn = document.getElementById('saveMaterialsFolderBtn');
+      const val = (inp ? inp.value : '').trim();
+      btn.disabled = true; btn.textContent = 'Saving...';
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Save Folder';
+          hubState.materialsFolderUrl = res.folderUrl || val;
+          if (inp) inp.value = hubState.materialsFolderUrl;
+          const link = document.getElementById('settingsMaterialsFolderLink');
+          if (link && hubState.materialsFolderUrl) link.href = hubState.materialsFolderUrl;
+          showToast(res.message || 'Saved Teaching Materials folder.', false, hubState.materialsFolderUrl, 'Open Folder ↗');
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Save Folder';
+          showToast((err && err.message) || 'Invalid folder URL/ID or no access.', true);
+        })
+        .saveMaterialsFolderSetting(val);
     }
 
     function renderSidebarNav() {

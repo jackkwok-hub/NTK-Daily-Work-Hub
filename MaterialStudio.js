@@ -199,6 +199,7 @@ function saveMaterialStudioDraft(payload) {
     syllabusCode: String(payload.syllabusCode || ''),
     topic: String(payload.topic || ''),
     classCode: String(payload.classCode || ''),
+    studentName: String(payload.studentName || ''),
     date: String(payload.date || ''),
     duration: Number(payload.duration || 30),
     targetMarks: Number(payload.targetMarks || 12),
@@ -278,5 +279,150 @@ function saveMaterialStudioTexToDrive(payload) {
     fileUrl: file.getUrl(),
     folderName: rootName + ' / ' + subName,
     message: 'Saved ' + file.getName() + ' to ' + rootName + ' / ' + subName
+  };
+}
+
+function getOrCreateSubfolder_(parentFolder, exactName) {
+  const iter = parentFolder.getFoldersByName(exactName);
+  if (iter.hasNext()) return iter.next();
+  return parentFolder.createFolder(exactName);
+}
+
+function sanitizeMaterialSlug_(str, maxLen) {
+  const clean = String(str || '')
+    .trim()
+    .replace(/[\\/:*?"<>|]+/g, '')
+    .replace(/\s+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return maxLen ? clean.slice(0, maxLen) : clean;
+}
+
+function resolveMaterialDriveRoute_(payload) {
+  const mode = String(payload.mode || 'combined').toLowerCase();
+  const modeFolder = mode === 'notes'
+    ? 'Notes'
+    : (mode === 'worksheet' ? 'Worksheets & MS' : 'Combined');
+
+  const level = String(payload.level || '').trim();
+  const subject = String(payload.subject || '').trim();
+  const syllabusId = String(payload.syllabusId || '').trim();
+  const syllabusName = String(payload.syllabusName || '').trim();
+  const hay = (level + ' ' + subject + ' ' + syllabusId + ' ' + syllabusName).toUpperCase();
+  const subjUp = subject.toUpperCase();
+
+  // 1. IBDP Chemistry -> Notes | Worksheets & MS | Combined
+  if (hay.includes('IB') && (subjUp.includes('CHEM') || hay.includes('CHEM'))) {
+    return {
+      pathSegments: ['IBDP Chemistry', modeFolder],
+      curriculumLabel: 'IBDP Chemistry'
+    };
+  }
+
+  // 2. GCE AL Chemistry -> Edexcel | AQA -> Notes | Worksheets & MS | Combined
+  if ((hay.includes('A-LEVEL') || hay.includes('ALEVEL') || hay.includes('GCE') || hay.includes('IAL') || /\b(AS|A2)\b/.test(hay)) &&
+      (subjUp.includes('CHEM') || hay.includes('CHEM'))) {
+    const board = hay.includes('AQA') ? 'AQA' : 'Edexcel';
+    return {
+      pathSegments: ['GCE AL Chemistry', board, modeFolder],
+      curriculumLabel: 'GCE AL Chemistry (' + board + ')'
+    };
+  }
+
+  // 3. IGCSE Sciences -> Chemistry | Physics | Biology -> Notes | Worksheets & MS | Combined
+  if (hay.includes('IGCSE') || hay.includes('GCSE')) {
+    let igSubj = 'Chemistry';
+    if (subjUp.includes('PHYS') || hay.includes('PHYS')) igSubj = 'Physics';
+    else if (subjUp.includes('BIO') || hay.includes('BIO')) igSubj = 'Biology';
+    return {
+      pathSegments: ['IGCSE Sciences', igSubj, modeFolder],
+      curriculumLabel: 'IGCSE Sciences - ' + igSubj
+    };
+  }
+
+  // 4. General fallback for any other custom syllabus
+  const fallbackCurr = (level && subject) ? (level + ' ' + subject) : (level || subject || 'General');
+  return {
+    pathSegments: [fallbackCurr, modeFolder],
+    curriculumLabel: fallbackCurr
+  };
+}
+
+/**
+ * Receives a client-rendered base64 PDF from Material Studio, auto-routes it into
+ * the configured Teaching Materials Drive folder (or _TEST when Global Test Mode is ON),
+ * names it cleanly, and attaches searchable Drive Description metadata.
+ */
+function saveMaterialToDrive(payload) {
+  const base64Data = String(payload.pdfBase64 || '').trim();
+  if (!base64Data) throw new Error('No PDF data received.');
+
+  const tz = Session.getScriptTimeZone() || 'Asia/Hong_Kong';
+  const todayHk = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(payload.date || '').trim())
+    ? String(payload.date).trim()
+    : todayHk;
+
+  const studentNameRaw = String(payload.studentName || '').trim();
+  const topicCode = String(payload.syllabusCode || '').trim();
+  const topicTitle = String(payload.topic || '').trim();
+  const mode = String(payload.mode || 'combined').toLowerCase();
+  const view = String(payload.view || 'student').toLowerCase();
+
+  let typeLabel = mode === 'notes' ? 'Notes' : (mode === 'worksheet' ? 'Worksheet' : 'Combined');
+  if (view === 'markscheme') typeLabel += '_MS';
+  else if (view === 'full' && mode !== 'notes') typeLabel += '_Full';
+
+  const topicPart = sanitizeMaterialSlug_(topicCode || topicTitle || 'Material', 40) || 'Material';
+  const studentPart = sanitizeMaterialSlug_(studentNameRaw, 32);
+  const isTestMode = getTestMode_();
+
+  const nameParts = [dateStr];
+  if (studentPart) nameParts.push(studentPart);
+  nameParts.push(topicPart);
+  nameParts.push(typeLabel);
+
+  const fileName = (isTestMode ? '[TEST]_' : '') + nameParts.join('_') + '.pdf';
+
+  const rootFolderId = getMaterialsRootFolderId_();
+  const rootFolder = DriveApp.getFolderById(rootFolderId);
+  const route = resolveMaterialDriveRoute_(payload);
+
+  let targetFolder = rootFolder;
+  let folderPathParts = [rootFolder.getName()];
+
+  if (isTestMode) {
+    targetFolder = getOrCreateSubfolder_(rootFolder, '_TEST');
+    folderPathParts.push('_TEST');
+  } else {
+    route.pathSegments.forEach((seg) => {
+      targetFolder = getOrCreateSubfolder_(targetFolder, seg);
+      folderPathParts.push(seg);
+    });
+  }
+
+  const bytes = Utilities.base64Decode(base64Data);
+  const blob = Utilities.newBlob(bytes, 'application/pdf', fileName);
+  const file = targetFolder.createFile(blob);
+
+  const description = [
+    'Student: ' + (studentNameRaw || 'General'),
+    'Date: ' + dateStr,
+    'Curriculum: ' + route.curriculumLabel,
+    'Type: ' + typeLabel,
+    'Topic: ' + (topicTitle || topicCode || 'N/A')
+  ].join(' | ');
+  file.setDescription(description);
+
+  const folderPath = folderPathParts.join(' / ');
+  return {
+    ok: true,
+    isTest: isTestMode,
+    fileId: file.getId(),
+    fileName: file.getName(),
+    fileUrl: file.getUrl(),
+    folderPath: folderPath,
+    description: description,
+    message: (isTestMode ? '[TEST MODE] ' : '') + 'Saved ' + file.getName() + ' → ' + folderPath
   };
 }

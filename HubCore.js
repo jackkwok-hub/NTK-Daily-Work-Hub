@@ -9,6 +9,7 @@
  */
 
 const HUB_TEST_EMAIL = 'jack.kwok@ntk.edu.hk';
+const HUB_DEFAULT_MATERIALS_FOLDER_URL = 'https://drive.google.com/drive/folders/1ufMso580_PNrpCI4Yvgml7ug9nV-B7pw';
 
 const HUB_DEFAULT_STAFF = [
   // Teachers (18)
@@ -68,6 +69,41 @@ function extractSheetId_(input) {
   if (match && match[1]) return match[1];
   if (/^[a-zA-Z0-9-_]{20,}$/.test(raw)) return raw;
   throw new Error('Invalid Google Sheet URL or ID.');
+}
+
+function extractDriveFolderId_(input) {
+  const raw = String(input || '').trim();
+  if (!raw) throw new Error('Please enter a Google Drive Folder URL or ID.');
+  const mFolder = raw.match(/\/folders\/([a-zA-Z0-9-_]+)/);
+  if (mFolder && mFolder[1]) return mFolder[1];
+  const mQuery = raw.match(/[?&]id=([a-zA-Z0-9-_]+)/);
+  if (mQuery && mQuery[1]) return mQuery[1];
+  if (/^[a-zA-Z0-9-_]{15,}$/.test(raw)) return raw;
+  throw new Error('Invalid Google Drive Folder URL or ID.');
+}
+
+function getMaterialsFolderUrl_() {
+  const saved = PropertiesService.getUserProperties().getProperty('HUB_MATERIALS_FOLDER_URL');
+  return (saved && saved.trim()) ? saved.trim() : HUB_DEFAULT_MATERIALS_FOLDER_URL;
+}
+
+function getMaterialsRootFolderId_() {
+  return extractDriveFolderId_(getMaterialsFolderUrl_());
+}
+
+function saveMaterialsFolderSetting(urlOrId) {
+  const raw = String(urlOrId || '').trim() || HUB_DEFAULT_MATERIALS_FOLDER_URL;
+  const folderId = extractDriveFolderId_(raw);
+  const folder = DriveApp.getFolderById(folderId);
+  const canonicalUrl = folder.getUrl();
+  PropertiesService.getUserProperties().setProperty('HUB_MATERIALS_FOLDER_URL', canonicalUrl);
+  return {
+    ok: true,
+    folderId: folderId,
+    folderName: folder.getName(),
+    folderUrl: canonicalUrl,
+    message: 'Saved Teaching Materials Root Folder: ' + folder.getName()
+  };
 }
 
 /* ==================== GLOBAL TEST MODE ==================== */
@@ -434,6 +470,7 @@ function getHubSettings() {
     ok: true,
     testMode: getTestMode_(),
     testEmail: HUB_TEST_EMAIL,
+    materialsFolderUrl: getMaterialsFolderUrl_(),
     staff: getStaffDirectoryStore_(),
     teachers: getTeachersFromDirectory_(),
     tabPrefs: getTabPrefsStore_()
