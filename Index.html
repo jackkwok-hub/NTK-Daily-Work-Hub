@@ -805,7 +805,7 @@
       <div class="brand-text">
         <div class="brand-title">Daily Work Hub</div>
         <div class="brand-sub">NTK Academic Group</div>
-        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.25</div>
+        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.26</div>
       </div>
     </div>
     <nav class="nav" id="sidebarNav">
@@ -1651,6 +1651,7 @@
           <p>Send seasonal feedback requests by Season, Round &amp; Course directly from KLN Student Base.</p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-primary" id="cfGenSheetBtn" type="button" onclick="generateCfSheetUi()" disabled>Generate &amp; Share Feedback Sheet</button>
           <button class="btn btn-soft" id="cfSaveCfgBtn" type="button" onclick="saveCfConfigUi()">Save Template Defaults</button>
           <button class="btn" type="button" onclick="resetCfSentUi()">Reset Round Status</button>
         </div>
@@ -1745,9 +1746,10 @@
                 </div>
                 <div class="field">
                   <label for="cfLinkInput">Feedback Form / Sheet Link ({Link})</label>
-                  <input id="cfLinkInput" type="url" placeholder="Optional URL..." />
+                  <input id="cfLinkInput" type="url" placeholder="Auto-filled when you generate a sheet..." />
                 </div>
               </div>
+              <div id="cfGenSheetBanner" style="display:none; background:#ECFDF5; border:1px solid #6EE7B7; color:#065F46; padding:8px 11px; border-radius:8px; font-size:12px; margin-bottom:12px;"></div>
               <div class="field">
                 <label for="cfSubjectInput">
                   <span>Subject Template</span>
@@ -1784,6 +1786,19 @@
             </div>
             <div class="card-body">
               <div id="cfUnmatchedBox" style="display:none; background:#FFFBEB; border:1px solid #FDE68A; color:#92400E; padding:9px 12px; border-radius:8px; font-size:12.5px; margin-bottom:12px;"></div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; padding:8px 10px; background:#F9FAFB; border:1px solid var(--border); border-radius:8px;">
+                <select id="cfBatchTeacherFilter" onchange="renderCfGroupsTable()" style="padding:6px 8px; border:1px solid var(--border); border-radius:7px; font-size:12px; background:#fff; min-width:135px;">
+                  <option value="">All Teachers</option>
+                </select>
+                <select id="cfBatchStatusFilter" onchange="renderCfGroupsTable()" style="padding:6px 8px; border:1px solid var(--border); border-radius:7px; font-size:12px; background:#fff;">
+                  <option value="ALL">All Statuses</option>
+                  <option value="PENDING">Pending Only</option>
+                  <option value="SENT">Sent Only</option>
+                </select>
+                <input id="cfBatchSearchFilter" type="text" placeholder="Filter course / student..." oninput="renderCfGroupsTable()" style="flex:1; min-width:140px; padding:6px 9px; border:1px solid var(--border); border-radius:7px; font-size:12px;" />
+                <input id="cfBatchMinSessFilter" type="number" min="1" placeholder="Min sess." oninput="renderCfGroupsTable()" style="width:82px; padding:6px 8px; border:1px solid var(--border); border-radius:7px; font-size:12px;" />
+                <button class="btn btn-sm" type="button" onclick="clearCfBatchFilters()">Reset</button>
+              </div>
               <div class="table-wrap" style="max-height:430px;">
                 <table>
                   <thead>
@@ -4035,6 +4050,7 @@
     let cfState = {
       sentLog: {},
       testSentMap: {},
+      generatedSheets: {},
       groups: [],
       selectedKeys: new Set()
     };
@@ -4046,12 +4062,18 @@
           if (!res) return;
           const cfg = res.config || {};
           cfState.sentLog = res.sentLog || {};
+          cfState.generatedSheets = res.generatedSheets || {};
           document.getElementById('cfCcInput').value = cfg.ccList || '';
           if (typeof renderCcPicker === 'function') renderCcPicker('cfCcInput');
           document.getElementById('cfLinkInput').value = cfg.feedbackLink || '';
           document.getElementById('cfDeadlineInput').value = cfg.deadlineIso || '2026-12-23';
           document.getElementById('cfSubjectInput').value = cfg.subjectTemplate || '';
-          document.getElementById('cfBodyInput').value = cfg.bodyTemplate || '';
+          let bodyTpl = cfg.bodyTemplate || '';
+          if (bodyTpl.startsWith('Hi {Teacher},')) {
+            bodyTpl = bodyTpl.replace(/^Hi \{Teacher\},/, 'Dear {Teacher},');
+          }
+          document.getElementById('cfBodyInput').value = bodyTpl;
+          updateCfGenSheetBanner();
           syncCfMonthsFromEnr();
         })
         .getCourseFeedbackConfig();
@@ -4072,7 +4094,36 @@
       const rounds = CF_SEASON_ROUNDS[season] || ['Round 1'];
       const rSel = document.getElementById('cfRoundSelect');
       rSel.innerHTML = rounds.map((r) => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('');
+      updateCfGenSheetBanner();
       renderCfGroupsTable();
+    }
+
+    function updateCfGenSheetBanner() {
+      const box = document.getElementById('cfGenSheetBanner');
+      if (!box) return;
+      const info = cfState.generatedSheets[getCfSeasonRoundKey()];
+      if (!info || !info.url) {
+        box.style.display = 'none';
+        return;
+      }
+      box.style.display = 'block';
+      box.innerHTML = `<strong>Shared Feedback Sheet Ready:</strong> <a href="${escapeHtml(info.url)}" target="_blank" rel="noopener" style="color:#047857; font-weight:700;">${escapeHtml(info.name || 'Open Sheet')} &#8599;</a> (${info.teacherCount || 0} teacher tabs with direct <code>#gid</code> links${info.isTest ? ' • <em>created in Test Mode</em>' : ''})`;
+    }
+
+    function getCfTeacherLinkForGroup(g) {
+      const info = cfState.generatedSheets[getCfSeasonRoundKey()];
+      if (info && info.teacherLinks && g) {
+        const teachers = g.teachers || [];
+        for (let i = 0; i < teachers.length; i++) {
+          if (info.teacherLinks[teachers[i]]) return info.teacherLinks[teachers[i]];
+        }
+        const emails = g.emails || [];
+        for (let i = 0; i < emails.length; i++) {
+          const em = String(emails[i] || '').toLowerCase();
+          if (info.teacherLinks[em]) return info.teacherLinks[em];
+        }
+      }
+      return document.getElementById('cfLinkInput').value.trim();
     }
 
     function applyCfWinterPreset(roundNum) {
@@ -4128,8 +4179,10 @@
     function buildCfBody(g) {
       const season = document.getElementById('cfSeasonSelect').value;
       const round = document.getElementById('cfRoundSelect').value;
+      const firstGreeting = g.teacherFirstName || (String(g.teacherDisplay || 'Teacher').split(/[,&]/)[0].trim().split(/\s+/)[0]) || 'Teacher';
       return document.getElementById('cfBodyInput').value
-        .replace(/\{Teacher\}/g, g.teacherDisplay || 'Teacher')
+        .replace(/\{Teacher\}/g, firstGreeting)
+        .replace(/\{FirstName\}/g, firstGreeting)
         .replace(/\{Season\}/g, season)
         .replace(/\{Round\}/g, round)
         .replace(/\{Course\}/g, g.courseName || '')
@@ -4189,6 +4242,9 @@
         .withSuccessHandler((res) => {
           btn.disabled = false; btn.textContent = 'Scan Courses';
           cfState.groups = res.groups || [];
+          const genBtn = document.getElementById('cfGenSheetBtn');
+          if (genBtn) genBtn.disabled = cfState.groups.length === 0;
+          populateCfBatchTeacherFilter();
           cfSelectPending();
 
           const unBox = document.getElementById('cfUnmatchedBox');
@@ -4217,10 +4273,94 @@
         });
     }
 
+    function populateCfBatchTeacherFilter() {
+      const sel = document.getElementById('cfBatchTeacherFilter');
+      if (!sel) return;
+      const cur = sel.value;
+      const tSet = new Set();
+      cfState.groups.forEach((g) => (g.teachers || []).forEach((t) => tSet.add(t)));
+      const sorted = Array.from(tSet).sort();
+      sel.innerHTML = '<option value="">All Teachers (' + sorted.length + ')</option>' +
+        sorted.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+      if (sorted.includes(cur)) sel.value = cur;
+    }
+
+    function clearCfBatchFilters() {
+      const t = document.getElementById('cfBatchTeacherFilter');
+      const s = document.getElementById('cfBatchStatusFilter');
+      const q = document.getElementById('cfBatchSearchFilter');
+      const m = document.getElementById('cfBatchMinSessFilter');
+      if (t) t.value = '';
+      if (s) s.value = 'ALL';
+      if (q) q.value = '';
+      if (m) m.value = '';
+      renderCfGroupsTable();
+    }
+
+    function getFilteredCfGroups() {
+      const tFilter = (document.getElementById('cfBatchTeacherFilter')?.value || '').trim();
+      const sFilter = (document.getElementById('cfBatchStatusFilter')?.value || 'ALL').toUpperCase();
+      const qFilter = (document.getElementById('cfBatchSearchFilter')?.value || '').trim().toLowerCase();
+      const minSessRaw = document.getElementById('cfBatchMinSessFilter')?.value;
+      const minSess = minSessRaw ? parseInt(minSessRaw, 10) : null;
+
+      return cfState.groups.map((g, idx) => ({ g, idx })).filter(({ g }) => {
+        if (tFilter && !(g.teachers || []).includes(tFilter)) return false;
+        const isSent = getCfSentStatus(g.key).toLowerCase().startsWith('sent');
+        if (sFilter === 'PENDING' && isSent) return false;
+        if (sFilter === 'SENT' && !isSent) return false;
+        if (minSess !== null && !isNaN(minSess) && (g.rowCount || 0) < minSess) return false;
+        if (qFilter) {
+          const hay = [g.courseName, g.teacherDisplay, (g.students || []).join(' ')].join(' ').toLowerCase();
+          if (!hay.includes(qFilter)) return false;
+        }
+        return true;
+      });
+    }
+
+    function generateCfSheetUi() {
+      if (cfState.groups.length === 0) {
+        showToast('Please scan courses first before generating a shared feedback sheet.', true);
+        return;
+      }
+      const srKey = getCfSeasonRoundKey();
+      const modeNote = (typeof hubState !== 'undefined' && hubState.testMode)
+        ? '[TEST MODE ON — sheet will NOT be shared with real teachers]\n\n'
+        : '';
+      if (!confirm(`${modeNote}Generate a multi-tab Google Sheet (Master Summary + Completion Tracker + 1 tab per teacher) for "${srKey}"?`)) return;
+
+      const btn = document.getElementById('cfGenSheetBtn');
+      btn.disabled = true; btn.textContent = 'Generating Sheet...';
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Generate & Share Feedback Sheet';
+          if (res.generatedSheets) cfState.generatedSheets = res.generatedSheets;
+          if (res.url) document.getElementById('cfLinkInput').value = res.url;
+          updateCfGenSheetBanner();
+          renderCfGroupsTable();
+          showToast(res.message || 'Feedback sheet generated!');
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Generate & Share Feedback Sheet';
+          showToast((err && err.message) || 'Failed to generate feedback sheet.', true);
+        })
+        .generateSharedFeedbackSheet({
+          seasonRoundKey: srKey,
+          monthTab: document.getElementById('cfMonthSelect').value,
+          groups: cfState.groups
+        });
+    }
+
     function renderCfGroupsTable() {
       const tbody = document.getElementById('cfGroupsTbody');
       if (!tbody) return;
-      document.getElementById('cfGroupCount').textContent = cfState.groups.length;
+      updateCfGenSheetBanner();
+
+      const filtered = getFilteredCfGroups();
+      document.getElementById('cfGroupCount').textContent = filtered.length === cfState.groups.length
+        ? `${cfState.groups.length}`
+        : `${filtered.length} / ${cfState.groups.length}`;
 
       if (cfState.groups.length === 0) {
         tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:#6B7280;">No courses matched yet. Click <strong>Scan Courses</strong> above.</td></tr>';
@@ -4229,20 +4369,30 @@
         return;
       }
 
-      tbody.innerHTML = cfState.groups.map((g, idx) => {
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:#6B7280;">No feedback batches match your current filter.</td></tr>';
+        document.getElementById('cfMasterCheck').checked = false;
+        updateCfSelectionBar();
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(({ g, idx }) => {
         const checked = cfState.selectedKeys.has(g.key) ? 'checked' : '';
         const statusText = getCfSentStatus(g.key);
         const testText = cfState.testSentMap[getCfSeasonRoundKey() + '|' + g.key] || '';
         const isSent = statusText.toLowerCase().startsWith('sent');
         const badgeCls = testText ? 'badge-test-sent' : (isSent ? 'badge-sent' : 'badge-pending');
         const badgeLabel = testText || statusText || 'Pending';
+        const stuCnt = g.uniqueStudentCount || (g.students || []).length;
+        const directLink = getCfTeacherLinkForGroup(g);
+        const hasGid = directLink && directLink.includes('#gid=');
 
         return `
           <tr>
             <td><input type="checkbox" ${checked} ${g.emails.length === 0 ? 'disabled' : ''} onchange="toggleCfRow(${idx}, this.checked)" /></td>
             <td>
               <div style="font-weight:600;">${escapeHtml(g.courseName)}</div>
-              <div style="font-size:11.5px; color:#6B7280;">${escapeHtml((g.students || []).join(', '))} • ${g.rowCount} session(s)</div>
+              <div style="font-size:11.5px; color:#6B7280;">${stuCnt} unique student(s) • ${g.rowCount} session(s) ${hasGid ? '• <span style="color:#047857; font-weight:600;">#gid linked</span>' : ''}</div>
             </td>
             <td>
               <div style="font-size:12.5px; font-weight:600;">${escapeHtml(g.teacherDisplay)}</div>
@@ -4254,7 +4404,7 @@
         `;
       }).join('');
 
-      const selectable = cfState.groups.filter((g) => g.emails.length > 0);
+      const selectable = filtered.map((x) => x.g).filter((g) => g.emails.length > 0);
       document.getElementById('cfMasterCheck').checked = selectable.length > 0 && selectable.every((g) => cfState.selectedKeys.has(g.key));
       updateCfSelectionBar();
     }
@@ -4267,16 +4417,19 @@
     }
 
     function cfSelectAll(checked) {
-      cfState.selectedKeys.clear();
-      if (checked) {
-        cfState.groups.forEach((g) => { if (g.emails.length > 0) cfState.selectedKeys.add(g.key); });
+      const visible = getFilteredCfGroups().map((x) => x.g);
+      if (!checked) {
+        visible.forEach((g) => cfState.selectedKeys.delete(g.key));
+      } else {
+        visible.forEach((g) => { if (g.emails.length > 0) cfState.selectedKeys.add(g.key); });
       }
       renderCfGroupsTable();
     }
 
     function cfSelectPending() {
+      const visible = getFilteredCfGroups().map((x) => x.g);
       cfState.selectedKeys.clear();
-      cfState.groups.forEach((g) => {
+      visible.forEach((g) => {
         if (g.emails.length > 0 && !getCfSentStatus(g.key).toLowerCase().startsWith('sent')) {
           cfState.selectedKeys.add(g.key);
         }
@@ -4293,8 +4446,8 @@
     function openCfPreview(idx) {
       const g = cfState.groups[idx];
       if (!g) return;
-      const linkVal = document.getElementById('cfLinkInput').value.trim();
-      const linkHtml = linkVal ? `<a href="${escapeHtml(linkVal)}" target="_blank" rel="noopener" style="color:#A60B2B; font-weight:bold;">Open Course Feedback Form / Sheet</a>` : '';
+      const linkVal = getCfTeacherLinkForGroup(g);
+      const linkHtml = linkVal ? `<a href="${escapeHtml(linkVal)}" target="_blank" rel="noopener" style="color:#A60B2B; font-weight:bold;">Open Your Course Feedback Tab</a>` : '';
 
       document.getElementById('cfPrevTo').textContent = (g.emails || []).join(', ') || '(No matched email)';
       document.getElementById('cfPrevCc').textContent = document.getElementById('cfCcInput').value.trim() || '(None)';
@@ -4303,11 +4456,14 @@
         .replace(/\{Link\}/g, linkHtml)
         .replace(/\n/g, '<br>');
 
-      let tbl = '<table style="width:100%; border-collapse:collapse; font-size:12px;"><thead><tr>';
-      (g.headers || []).forEach((h) => { tbl += `<th style="background:#A60B2B; color:#fff; padding:6px;">${escapeHtml(h)}</th>`; });
+      const useHeaders = (g.summaryHeaders && g.summaryHeaders.length > 0) ? g.summaryHeaders : (g.headers || []);
+      const useRows = (g.summaryRows && g.summaryRows.length > 0) ? g.summaryRows : (g.rows || []);
+
+      let tbl = '<table><thead><tr>';
+      useHeaders.forEach((h) => { tbl += `<th>${escapeHtml(h)}</th>`; });
       tbl += '</tr></thead><tbody>';
-      (g.rows || []).forEach((r) => {
-        tbl += '<tr>' + r.map((c) => `<td style="border:1px solid #E5E7EB; padding:6px;">${escapeHtml(c)}</td>`).join('') + '</tr>';
+      useRows.forEach((r) => {
+        tbl += '<tr>' + r.map((c) => `<td>${escapeHtml(c)}</td>`).join('') + '</tr>';
       });
       tbl += '</tbody></table>';
       document.getElementById('cfPrevTable').innerHTML = tbl;
@@ -4332,6 +4488,9 @@
         emails: g.emails,
         headers: g.headers,
         rows: g.rows,
+        summaryHeaders: g.summaryHeaders,
+        summaryRows: g.summaryRows,
+        feedbackLink: getCfTeacherLinkForGroup(g),
         subject: buildCfSubject(g),
         body: buildCfBody(g)
       }));

@@ -4,13 +4,18 @@
  * groups by Course + Teacher (or Teacher / Student + Course), and tracks sent status per Season + Round.
  */
 
+const CF_SUMMARY_HEADERS = [
+  'Student ID', 'Student Name', 'System', 'Subject', 'Level',
+  'Course / Bill Name', 'Sessions', 'Date Range', 'School', 'Grade'
+];
+
 const CF_DEFAULT_CONFIG = {
   ccList: 'jack.kwok@ntk.edu.hk, cynthia.lau@ntk.edu.hk',
   feedbackLink: '',
   deadlineIso: '2026-12-23',
   subjectTemplate: '{Season} {Round} Course Feedback Request | {Course}',
   bodyTemplate: [
-    'Hi {Teacher},',
+    'Dear {Teacher},',
     '',
     'Thank you for teaching {Course} during {Season} ({Round}).',
     '',
@@ -18,7 +23,7 @@ const CF_DEFAULT_CONFIG = {
     '',
     '{Link}',
     '',
-    'Below is the lesson & student summary for your reference. Thank you!'
+    'Below is the student summary for your reference. Thank you!'
   ].join('\n')
 };
 
@@ -36,10 +41,17 @@ function getCourseFeedbackConfig() {
     try { sentLog = JSON.parse(rawLog); } catch (e) {}
   }
 
+  let generatedSheets = {};
+  const rawGen = props.getProperty('CF_GENERATED_SHEETS');
+  if (rawGen) {
+    try { generatedSheets = JSON.parse(rawGen); } catch (e) {}
+  }
+
   return {
     ok: true,
     config: cfg,
     sentLog: sentLog,
+    generatedSheets: generatedSheets,
     studentBaseUrl: props.getProperty('STUDENT_BASE_URL') || ''
   };
 }
@@ -200,17 +212,57 @@ function scanCourseFeedbackGroups(payload) {
 
     g.rows.sort((a, b) => (a[2] + ' ' + a[9]).localeCompare(b[2] + ' ' + b[9]));
 
+    // Summarize raw session rows into unique students per course
+    const stuMap = {};
+    g.rows.forEach((row) => {
+      const sId = String(row[0] || '').trim();
+      const sName = String(row[1] || '').trim();
+      const dt = String(row[2] || '').trim();
+      const sys = String(row[3] || '').trim();
+      const subj = String(row[4] || '').trim();
+      const lvl = String(row[5] || '').trim();
+      const bName = String(row[7] || '').trim();
+      const school = String(row[12] || '').trim();
+      const grade = String(row[13] || '').trim();
+      const sKey = (sId || sName).toLowerCase() + '|||' + bName.toLowerCase();
+      if (!stuMap[sKey]) {
+        stuMap[sKey] = {
+          sId: sId, sName: sName, sys: sys, subj: subj, lvl: lvl,
+          bName: bName, school: school, grade: grade,
+          sessions: 0, minDate: dt, maxDate: dt
+        };
+      }
+      stuMap[sKey].sessions += 1;
+      if (dt && (!stuMap[sKey].minDate || dt < stuMap[sKey].minDate)) stuMap[sKey].minDate = dt;
+      if (dt && (!stuMap[sKey].maxDate || dt > stuMap[sKey].maxDate)) stuMap[sKey].maxDate = dt;
+    });
+
+    const summaryRows = Object.keys(stuMap).map((sk) => {
+      const s = stuMap[sk];
+      const dateRange = (s.minDate && s.maxDate && s.minDate !== s.maxDate)
+        ? (s.minDate + ' ~ ' + s.maxDate)
+        : (s.minDate || '');
+      return [s.sId, s.sName, s.sys, s.subj, s.lvl, s.bName, String(s.sessions), dateRange, s.school, s.grade];
+    }).sort((a, b) => a[1].localeCompare(b[1]) || a[5].localeCompare(b[5]));
+
+    const firstNames = teachers.map((t) => String(t || '').trim().split(/\s+/)[0]).filter(Boolean);
+    const firstNameGreeting = firstNames.length > 0 ? firstNames.join(' & ') : 'Teacher';
+
     groups.push({
       key: g.key,
       courseName: groupingType === 'teacher' ? (courses.length > 1 ? courses.length + ' Courses' : (courses[0] || 'Courses')) : g.courseName,
       courses: courses,
       teacherDisplay: teachers.join(', ') || 'Teacher',
+      teacherFirstName: firstNameGreeting,
       teachers: teachers,
       emails: emails,
       students: students,
+      uniqueStudentCount: summaryRows.length,
       rowCount: g.rows.length,
       headers: targetHeaders,
-      rows: g.rows
+      rows: g.rows,
+      summaryHeaders: CF_SUMMARY_HEADERS,
+      summaryRows: summaryRows
     });
   });
 
@@ -225,6 +277,244 @@ function scanCourseFeedbackGroups(payload) {
   };
 }
 
+function sanitizeSheetTabName_(name) {
+  let clean = String(name || 'Teacher').replace(/[\[\]\*\?\/\\:]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!clean) clean = 'Teacher';
+  return clean.substring(0, 80);
+}
+
+/**
+ * Generates a shared multi-tab Google Sheet for Course Feedback:
+ *   - Tab 1: Master Summary (live QUERY stacking all teacher tabs)
+ *   - Tab 2: Completion Tracker (live formulas per teacher + % completion)
+ *   - Tabs 3..N: 1 dedicated tab per teacher with direct #gid=... links
+ * Respects Global Test Mode via shareHubSpreadsheet_().
+ */
+function generateSharedFeedbackSheet(payload) {
+  const seasonRoundKey = String(payload.seasonRoundKey || 'Course Feedback').trim();
+  const monthTab = String(payload.monthTab || '').trim();
+  const groups = Array.isArray(payload.groups) ? payload.groups : [];
+  if (groups.length === 0) {
+    throw new Error('No feedback batches available. Please scan courses first.');
+  }
+
+  // Group unique student/course rows by Teacher
+  const teacherMap = {};
+  const allEmailsSet = {};
+
+  groups.forEach((g) => {
+    const tList = Array.isArray(g.teachers) && g.teachers.length > 0 ? g.teachers : [g.teacherDisplay || 'Unassigned'];
+    const sRows = Array.isArray(g.summaryRows) && g.summaryRows.length > 0 ? g.summaryRows : [];
+    const tEmails = Array.isArray(g.emails) ? g.emails : [];
+
+    tList.forEach((tName, tIdx) => {
+      const cleanTeacher = String(tName || 'Unassigned').trim();
+      if (!teacherMap[cleanTeacher]) {
+        teacherMap[cleanTeacher] = {
+          teacherName: cleanTeacher,
+          email: tEmails[tIdx] || resolveStaffEmail_(cleanTeacher) || '',
+          seenKeys: {},
+          rows: []
+        };
+      }
+      if (teacherMap[cleanTeacher].email) {
+        allEmailsSet[teacherMap[cleanTeacher].email.toLowerCase()] = true;
+      }
+
+      sRows.forEach((sr) => {
+        // sr: [sId, sName, sys, subj, lvl, bName, sessions, dateRange, school, grade]
+        const dedupKey = (sr[0] || sr[1] || '').toLowerCase() + '|' + (sr[5] || '').toLowerCase();
+        if (teacherMap[cleanTeacher].seenKeys[dedupKey]) return;
+        teacherMap[cleanTeacher].seenKeys[dedupKey] = true;
+        teacherMap[cleanTeacher].rows.push([
+          cleanTeacher,
+          sr[5] || '',
+          sr[0] || '',
+          sr[1] || '',
+          sr[2] || '',
+          sr[3] || '',
+          sr[4] || '',
+          Number(sr[6]) || 1,
+          sr[7] || '',
+          '',
+          ''
+        ]);
+      });
+    });
+  });
+
+  const teacherNames = Object.keys(teacherMap).sort();
+  if (teacherNames.length === 0) {
+    throw new Error('No teachers found in the scanned batches.');
+  }
+
+  const tz = Session.getScriptTimeZone() || 'Asia/Hong_Kong';
+  const stamp = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
+  const title = 'Course Feedback — ' + seasonRoundKey + (monthTab ? (' (' + monthTab + ')') : '');
+  const ss = SpreadsheetApp.create(title);
+  const ssUrl = ss.getUrl();
+
+  const feedbackHeaders = [
+    'Teacher', 'Course / Bill Name', 'Student ID', 'Student Name',
+    'System', 'Subject', 'Level', 'Sessions', 'Date Range',
+    'Class Performance & Progress Feedback', 'Recommended Next Steps / Remarks'
+  ];
+
+  // Tab 1: Master Summary (reuse default Sheet1)
+  const masterSheet = ss.getSheets()[0];
+  masterSheet.setName('Master Summary');
+  masterSheet.getRange(1, 1, 1, feedbackHeaders.length)
+    .setValues([feedbackHeaders])
+    .setFontWeight('bold')
+    .setBackground('#A60B2B')
+    .setFontColor('#FFFFFF');
+  masterSheet.setFrozenRows(1);
+
+  // Tab 2: Completion Tracker
+  const trackerSheet = ss.insertSheet('Completion Tracker');
+  const trackerHeaders = ['Teacher', 'Direct Tab Link', 'Total Students', 'Feedback Filled', 'Pending', 'Completion %', 'Status'];
+  trackerSheet.getRange(1, 1, 1, trackerHeaders.length)
+    .setValues([trackerHeaders])
+    .setFontWeight('bold')
+    .setBackground('#18181B')
+    .setFontColor('#FFFFFF');
+  trackerSheet.setFrozenRows(1);
+
+  // Tabs 3..N: 1 dedicated tab per teacher
+  const teacherLinks = {};
+  const queryRanges = [];
+  const trackerRows = [];
+  const usedTabNames = { 'Master Summary': true, 'Completion Tracker': true };
+
+  teacherNames.forEach((tName, idx) => {
+    const info = teacherMap[tName];
+    let tabName = sanitizeSheetTabName_(tName);
+    let suffix = 2;
+    while (usedTabNames[tabName]) {
+      tabName = sanitizeSheetTabName_(tName + ' ' + suffix);
+      suffix++;
+    }
+    usedTabNames[tabName] = true;
+
+    const tSheet = ss.insertSheet(tabName);
+    tSheet.getRange(1, 1, 1, feedbackHeaders.length)
+      .setValues([feedbackHeaders])
+      .setFontWeight('bold')
+      .setBackground('#A60B2B')
+      .setFontColor('#FFFFFF');
+    tSheet.setFrozenRows(1);
+
+    info.rows.sort((a, b) => String(a[1]).localeCompare(String(b[1])) || String(a[3]).localeCompare(String(b[3])));
+    if (info.rows.length > 0) {
+      tSheet.getRange(2, 1, info.rows.length, feedbackHeaders.length).setValues(info.rows);
+      // Highlight feedback input columns (Cols J & K) in soft cream
+      tSheet.getRange(2, 10, info.rows.length, 2).setBackground('#FFFBEB').setWrap(true);
+    }
+
+    tSheet.autoResizeColumns(1, 9);
+    tSheet.setColumnWidth(10, 340);
+    tSheet.setColumnWidth(11, 240);
+
+    const gidUrl = ssUrl + '#gid=' + tSheet.getSheetId();
+    teacherLinks[tName] = gidUrl;
+    if (info.email) teacherLinks[info.email.toLowerCase()] = gidUrl;
+
+    const escapedTab = tabName.replace(/'/g, "''");
+    queryRanges.push("'" + escapedTab + "'!A2:K");
+
+    const rowNum = idx + 2;
+    trackerRows.push([
+      tName,
+      '=HYPERLINK("' + gidUrl + '", "Open ' + tabName.replace(/"/g, '') + ' Tab")',
+      "=COUNTA('" + escapedTab + "'!D2:D)",
+      "=COUNTA('" + escapedTab + "'!J2:J)",
+      '=C' + rowNum + '-D' + rowNum,
+      '=IF(C' + rowNum + '=0, 0, D' + rowNum + '/C' + rowNum + ')',
+      '=IF(C' + rowNum + '=0, "N/A", IF(D' + rowNum + '>=C' + rowNum + ', "Complete", IF(D' + rowNum + '>0, "In Progress", "Not Started")))'
+    ]);
+  });
+
+  // Wire Master Summary live QUERY formula
+  if (queryRanges.length > 0) {
+    const queryFormula = '=QUERY({' + queryRanges.join('; ') + '}, "SELECT * WHERE Col1 IS NOT NULL", 0)';
+    masterSheet.getRange('A2').setFormula(queryFormula);
+  }
+  masterSheet.autoResizeColumns(1, 9);
+  masterSheet.setColumnWidth(10, 340);
+  masterSheet.setColumnWidth(11, 240);
+
+  // Wire Completion Tracker rows + Total row + conditional formatting
+  if (trackerRows.length > 0) {
+    trackerSheet.getRange(2, 1, trackerRows.length, trackerHeaders.length).setValues(trackerRows);
+    const totalRowIdx = trackerRows.length + 2;
+    trackerSheet.getRange(totalRowIdx, 1, 1, trackerHeaders.length).setValues([[
+      'TOTAL',
+      '',
+      '=SUM(C2:C' + (totalRowIdx - 1) + ')',
+      '=SUM(D2:D' + (totalRowIdx - 1) + ')',
+      '=SUM(E2:E' + (totalRowIdx - 1) + ')',
+      '=IF(C' + totalRowIdx + '=0, 0, D' + totalRowIdx + '/C' + totalRowIdx + ')',
+      ''
+    ]]).setFontWeight('bold').setBackground('#F3F4F6');
+
+    trackerSheet.getRange(2, 6, trackerRows.length + 1, 1).setNumberFormat('0.0%');
+
+    const statusRange = trackerSheet.getRange(2, 7, trackerRows.length, 1);
+    const ruleDone = SpreadsheetApp.newConditionalFormatRule()
+      .whenTextEqualTo('Complete').setBackground('#C6EFCE').setFontColor('#006100').setRanges([statusRange]).build();
+    const ruleProg = SpreadsheetApp.newConditionalFormatRule()
+      .whenTextEqualTo('In Progress').setBackground('#FEF3C7').setFontColor('#92400E').setRanges([statusRange]).build();
+    const ruleNone = SpreadsheetApp.newConditionalFormatRule()
+      .whenTextEqualTo('Not Started').setBackground('#FFC7CE').setFontColor('#9C0006').setRanges([statusRange]).build();
+    trackerSheet.setConditionalFormatRules([ruleDone, ruleProg, ruleNone]);
+  }
+  trackerSheet.autoResizeColumns(1, trackerHeaders.length);
+
+  // Share with teachers (guarded by Global Test Mode)
+  const shareRes = shareHubSpreadsheet_(ss, Object.keys(allEmailsSet));
+
+  // Persist generated sheet + per-teacher #gid links
+  const props = PropertiesService.getUserProperties();
+  let generatedSheets = {};
+  const rawGen = props.getProperty('CF_GENERATED_SHEETS');
+  if (rawGen) {
+    try { generatedSheets = JSON.parse(rawGen); } catch (e) {}
+  }
+  generatedSheets[seasonRoundKey] = {
+    url: ssUrl,
+    name: title,
+    createdAt: stamp,
+    teacherCount: teacherNames.length,
+    teacherLinks: teacherLinks,
+    isTest: shareRes.isTest
+  };
+  props.setProperty('CF_GENERATED_SHEETS', JSON.stringify(generatedSheets));
+
+  // Also save Master URL as default feedbackLink in CF_CONFIG
+  let cfg = Object.assign({}, CF_DEFAULT_CONFIG);
+  const rawCfg = props.getProperty('CF_CONFIG');
+  if (rawCfg) { try { cfg = Object.assign(cfg, JSON.parse(rawCfg)); } catch (e) {} }
+  cfg.feedbackLink = ssUrl;
+  props.setProperty('CF_CONFIG', JSON.stringify(cfg));
+
+  const shareSummary = shareRes.isTest
+    ? ('TEST MODE: Created sheet without adding ' + shareRes.intendedEditors.length + ' real teacher(s) as editors.')
+    : ('Shared with ' + shareRes.shared.length + ' teacher(s) as editors.');
+
+  return {
+    ok: true,
+    isTest: shareRes.isTest,
+    url: ssUrl,
+    name: title,
+    teacherCount: teacherNames.length,
+    teacherLinks: teacherLinks,
+    generatedSheets: generatedSheets,
+    intendedEditors: shareRes.intendedEditors,
+    sharedEditors: shareRes.shared,
+    message: 'Created "' + title + '" (' + teacherNames.length + ' teacher tabs + Master Summary + Completion Tracker). ' + shareSummary
+  };
+}
+
 /**
  * Sends selected Course Feedback Request emails and records sent status per Season + Round.
  */
@@ -234,7 +524,7 @@ function sendCourseFeedbackEmails(payload) {
 
   const seasonRoundKey = String(payload.seasonRoundKey || 'Default').trim();
   const ccList = String(payload.ccList || '').trim();
-  const feedbackLink = String(payload.feedbackLink || '').trim();
+  const defaultFeedbackLink = String(payload.feedbackLink || '').trim();
   const tz = Session.getScriptTimeZone() || 'Asia/Hong_Kong';
   const timestamp = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
 
@@ -259,12 +549,16 @@ function sendCourseFeedbackEmails(payload) {
       return;
     }
 
-    const tableHtml = buildRdHtmlTable_(item.headers || [], item.rows || []);
-    const linkHtml = feedbackLink
-      ? '<a href="' + feedbackLink + '" style="color:#A60B2B; font-weight:bold;">Open Course Feedback Form / Sheet</a>'
+    const useHeaders = (Array.isArray(item.summaryHeaders) && item.summaryHeaders.length > 0) ? item.summaryHeaders : (item.headers || []);
+    const useRows = (Array.isArray(item.summaryRows) && item.summaryRows.length > 0) ? item.summaryRows : (item.rows || []);
+    const tableHtml = buildRdHtmlTable_(useHeaders, useRows);
+
+    const effectiveLink = String(item.feedbackLink || defaultFeedbackLink || '').trim();
+    const linkHtml = effectiveLink
+      ? '<a href="' + effectiveLink + '" style="color:#A60B2B; font-weight:bold;">Open Your Course Feedback Tab</a>'
       : '';
 
-    let bodyHtml = String(item.body || '')
+    let bodyHtml = escapeHtmlServer_(item.body || '')
       .replace(/\{Link\}/g, linkHtml)
       .replace(/\n{3,}/g, '\n\n')
       .replace(/\n/g, '<br>');
