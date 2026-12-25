@@ -10,6 +10,7 @@
 
 const HUB_TEST_EMAIL = 'jack.kwok@ntk.edu.hk';
 const HUB_DEFAULT_MATERIALS_FOLDER_URL = 'https://drive.google.com/drive/folders/1ufMso580_PNrpCI4Yvgml7ug9nV-B7pw';
+const HUB_DEFAULT_PDF_RENDERER_URL = 'https://ntk-pdf-renderer-ba2q6ktp6a-df.a.run.app/render-pdf';
 
 const HUB_DEFAULT_STAFF = [
   // Teachers (18)
@@ -104,6 +105,63 @@ function saveMaterialsFolderSetting(urlOrId) {
     folderUrl: canonicalUrl,
     message: 'Saved Teaching Materials Root Folder: ' + folder.getName()
   };
+}
+
+function getPdfRendererConfig_() {
+  const props = PropertiesService.getUserProperties();
+  const savedUrl = String(props.getProperty('HUB_PDF_RENDERER_URL') || '').trim();
+  const savedKey = String(props.getProperty('HUB_PDF_RENDERER_KEY') || '').trim();
+  return {
+    url: savedUrl || HUB_DEFAULT_PDF_RENDERER_URL,
+    apiKey: savedKey,
+    hasApiKey: Boolean(savedKey)
+  };
+}
+
+function normalizePdfRendererUrl_(rawUrl) {
+  let u = String(rawUrl || '').trim();
+  if (!u) return HUB_DEFAULT_PDF_RENDERER_URL;
+  u = u.replace(/\/+$/, '');
+  if (!/\/render-pdf$/i.test(u)) {
+    u = u.replace(/\/health$/i, '') + '/render-pdf';
+  }
+  return u;
+}
+
+function savePdfRendererSettings(payload) {
+  const props = PropertiesService.getUserProperties();
+  const url = normalizePdfRendererUrl_(payload && payload.url);
+  const apiKey = String((payload && payload.apiKey) || '').trim();
+  props.setProperty('HUB_PDF_RENDERER_URL', url);
+  props.setProperty('HUB_PDF_RENDERER_KEY', apiKey);
+  return {
+    ok: true,
+    url: url,
+    hasApiKey: Boolean(apiKey),
+    message: 'Saved Cloud Run PDF Renderer settings.'
+  };
+}
+
+function testPdfRendererHealth(urlOverride) {
+  const cfg = getPdfRendererConfig_();
+  const renderUrl = normalizePdfRendererUrl_(urlOverride || cfg.url);
+  const healthUrl = renderUrl.replace(/\/render-pdf$/i, '') + '/health';
+
+  const res = UrlFetchApp.fetch(healthUrl, {
+    method: 'get',
+    muteHttpExceptions: true
+  });
+  const code = res.getResponseCode();
+  const body = res.getContentText() || '';
+  if (code === 200 && body.toLowerCase().indexOf('ok') > -1) {
+    return {
+      ok: true,
+      statusCode: code,
+      healthUrl: healthUrl,
+      message: 'PDF Renderer is online (HTTP 200 OK).'
+    };
+  }
+  throw new Error('PDF Renderer health check failed (HTTP ' + code + '): ' + body.slice(0, 140));
 }
 
 /* ==================== GLOBAL TEST MODE ==================== */
@@ -466,11 +524,15 @@ function resetTabPrefs() {
 /* ==================== UNIFIED SETTINGS BOOTSTRAP ==================== */
 
 function getHubSettings() {
+  const pdfCfg = getPdfRendererConfig_();
   return {
     ok: true,
     testMode: getTestMode_(),
     testEmail: HUB_TEST_EMAIL,
     materialsFolderUrl: getMaterialsFolderUrl_(),
+    pdfRendererUrl: pdfCfg.url,
+    pdfRendererKey: pdfCfg.apiKey,
+    hasPdfRendererKey: pdfCfg.hasApiKey,
     staff: getStaffDirectoryStore_(),
     teachers: getTeachersFromDirectory_(),
     tabPrefs: getTabPrefsStore_()

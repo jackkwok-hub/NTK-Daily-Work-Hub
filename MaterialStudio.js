@@ -348,15 +348,7 @@ function resolveMaterialDriveRoute_(payload) {
   };
 }
 
-/**
- * Receives a client-rendered base64 PDF from Material Studio, auto-routes it into
- * the configured Teaching Materials Drive folder (or _TEST when Global Test Mode is ON),
- * names it cleanly, and attaches searchable Drive Description metadata.
- */
-function saveMaterialToDrive(payload) {
-  const base64Data = String(payload.pdfBase64 || '').trim();
-  if (!base64Data) throw new Error('No PDF data received.');
-
+function buildMaterialPdfMeta_(payload) {
   const tz = Session.getScriptTimeZone() || 'Asia/Hong_Kong';
   const todayHk = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(payload.date || '').trim())
@@ -373,7 +365,6 @@ function saveMaterialToDrive(payload) {
   if (view === 'markscheme') typeLabel = 'MarkScheme';
   else if (view === 'full' && mode === 'worksheet') typeLabel = 'Worksheet_MS';
 
-  // Build clean TopicCode + TopicTitle without duplicating leading code
   let cleanTitle = topicTitleRaw;
   if (topicCode && cleanTitle) {
     const codeEsc = topicCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -391,16 +382,72 @@ function saveMaterialToDrive(payload) {
   if (!codePart && !titlePart) nameParts.push('Material');
   nameParts.push(typeLabel);
 
-  const fileName = (isTestMode ? '[TEST]_' : '') + nameParts.join('_') + '.pdf';
+  return {
+    tz: tz,
+    dateStr: dateStr,
+    studentNameRaw: studentNameRaw,
+    topicCode: topicCode,
+    topicTitleRaw: topicTitleRaw,
+    mode: mode,
+    view: view,
+    typeLabel: typeLabel,
+    isTestMode: isTestMode,
+    fileName: (isTestMode ? '[TEST]_' : '') + nameParts.join('_') + '.pdf'
+  };
+}
+
+/**
+ * Renders standalone Material Studio HTML to a real vector PDF Blob via the Cloud Run Playwright service.
+ */
+function renderPdfViaCloudRun(html, footerLeft) {
+  const htmlStr = String(html || '').trim();
+  if (!htmlStr) throw new Error('HTML content is empty.');
+
+  const cfg = getPdfRendererConfig_();
+  if (!cfg.url) {
+    throw new Error('Cloud Run PDF Renderer URL is not configured. Open Settings (Tab 00).');
+  }
+  if (!cfg.apiKey) {
+    throw new Error('PDF Renderer API Key is missing. Open Settings (Tab 00) and save your API key.');
+  }
+
+  const res = UrlFetchApp.fetch(cfg.url, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { 'X-API-Key': cfg.apiKey },
+    payload: JSON.stringify({
+      html: htmlStr,
+      footerLeft: String(footerLeft || ''),
+      marginTop: '12mm',
+      marginBottom: '18mm',
+      marginLeft: '14mm',
+      marginRight: '14mm'
+    }),
+    muteHttpExceptions: true
+  });
+
+  const code = res.getResponseCode();
+  if (code === 401) {
+    throw new Error('Unauthorized (HTTP 401): Please check your PDF Renderer API Key in Settings (Tab 00).');
+  }
+  if (code !== 200) {
+    throw new Error('Cloud Run PDF render failed (HTTP ' + code + '): ' + (res.getContentText() || '').slice(0, 180));
+  }
+
+  return res.getBlob().setContentType('application/pdf');
+}
+
+function saveMaterialBlobToDrive_(blob, payload, meta) {
+  blob.setName(meta.fileName);
 
   const rootFolderId = getMaterialsRootFolderId_();
   const rootFolder = DriveApp.getFolderById(rootFolderId);
   const route = resolveMaterialDriveRoute_(payload);
 
   let targetFolder = rootFolder;
-  let folderPathParts = [rootFolder.getName()];
+  const folderPathParts = [rootFolder.getName()];
 
-  if (isTestMode) {
+  if (meta.isTestMode) {
     targetFolder = getOrCreateSubfolder_(rootFolder, '_TEST');
     folderPathParts.push('_TEST');
   } else {
@@ -410,16 +457,14 @@ function saveMaterialToDrive(payload) {
     });
   }
 
-  const bytes = Utilities.base64Decode(base64Data);
-  const blob = Utilities.newBlob(bytes, 'application/pdf', fileName);
   const file = targetFolder.createFile(blob);
 
   const description = [
-    'Student: ' + (studentNameRaw || 'General'),
-    'Date: ' + dateStr,
+    'Student: ' + (meta.studentNameRaw || 'General'),
+    'Date: ' + meta.dateStr,
     'Curriculum: ' + route.curriculumLabel,
-    'Type: ' + typeLabel,
-    'Topic: ' + (topicTitleRaw || topicCode || 'N/A')
+    'Type: ' + meta.typeLabel,
+    'Topic: ' + (meta.topicTitleRaw || meta.topicCode || 'N/A')
   ].join(' | ');
   file.setDescription(description);
 
@@ -435,26 +480,64 @@ function saveMaterialToDrive(payload) {
     folderPath: folderPath,
     curriculum: route.curriculumLabel,
     subject: String(payload.subject || '').trim() || route.curriculumLabel,
-    type: mode === 'notes' ? 'Notes' : (mode === 'worksheet' ? 'Worksheets & MS' : 'Combined'),
-    date: dateStr,
-    student: studentNameRaw || 'General',
-    topic: topicTitleRaw || topicCode || file.getName(),
+    type: meta.mode === 'notes' ? 'Notes' : (meta.mode === 'worksheet' ? 'Worksheets & MS' : 'Combined'),
+    date: meta.dateStr,
+    student: meta.studentNameRaw || 'General',
+    topic: meta.topicTitleRaw || meta.topicCode || file.getName(),
     description: description,
-    lastUpdated: Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm'),
-    isTest: isTestMode
+    lastUpdated: Utilities.formatDate(new Date(), meta.tz, 'yyyy-MM-dd HH:mm'),
+    isTest: meta.isTestMode
   };
 
   return {
     ok: true,
-    isTest: isTestMode,
+    isTest: meta.isTestMode,
     fileId: file.getId(),
     fileName: file.getName(),
+    url: file.getUrl(),
     fileUrl: file.getUrl(),
+    folderUrl: targetFolder.getUrl(),
     folderPath: folderPath,
     description: description,
     entry: entry,
-    message: (isTestMode ? '[TEST MODE] ' : '') + 'Saved ' + file.getName() + ' → ' + folderPath
+    message: (meta.isTestMode ? '[TEST MODE] ' : '') + 'Saved ' + file.getName() + ' → ' + folderPath
   };
+}
+
+/**
+ * Renders Material Studio HTML via Cloud Run Playwright and auto-files the PDF into Teaching Materials on Drive.
+ */
+function saveMaterialPdfToDrive(payload) {
+  const meta = buildMaterialPdfMeta_(payload);
+  const blob = renderPdfViaCloudRun(payload.html, payload.footerLeft);
+  return saveMaterialBlobToDrive_(blob, payload, meta);
+}
+
+/**
+ * Renders Material Studio HTML via Cloud Run Playwright and returns base64 PDF + filename for direct browser download.
+ */
+function downloadMaterialPdf(payload) {
+  const meta = buildMaterialPdfMeta_(payload);
+  const blob = renderPdfViaCloudRun(payload.html, payload.footerLeft);
+  return {
+    ok: true,
+    isTest: meta.isTestMode,
+    fileName: meta.fileName,
+    pdfBase64: Utilities.base64Encode(blob.getBytes())
+  };
+}
+
+/**
+ * Receives a client-uploaded base64 PDF from Material Studio, auto-routes it into
+ * the configured Teaching Materials Drive folder (or _TEST when Global Test Mode is ON).
+ */
+function saveMaterialToDrive(payload) {
+  const base64Data = String(payload.pdfBase64 || '').trim();
+  if (!base64Data) throw new Error('No PDF data received.');
+  const meta = buildMaterialPdfMeta_(payload);
+  const bytes = Utilities.base64Decode(base64Data);
+  const blob = Utilities.newBlob(bytes, 'application/pdf', meta.fileName);
+  return saveMaterialBlobToDrive_(blob, payload, meta);
 }
 
 function clearMaterialDirectoryCache_() {

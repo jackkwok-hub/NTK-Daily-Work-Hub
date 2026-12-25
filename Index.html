@@ -845,7 +845,7 @@
       <div class="brand-text">
         <div class="brand-title">Daily Work Hub</div>
         <div class="brand-sub">NTK Academic Group</div>
-        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.33</div>
+        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.34</div>
       </div>
     </div>
     <nav class="nav" id="sidebarNav">
@@ -1937,17 +1937,19 @@
             <input id="ms-duplex-toggle" type="checkbox" onchange="msToggleDuplex(this.checked)" />
             <span>Duplex Pad</span>
           </label>
-          <button class="btn" id="ms-btn-drive" type="button" onclick="msSaveToDrive()">Save .tex to Drive</button>
+          <button class="btn" id="ms-btn-drive" type="button" onclick="msSaveToDrive()">Save .tex</button>
           <button class="btn" type="button" onclick="msDownloadTex()">Export .tex</button>
-          <button class="btn btn-primary" type="button" onclick="msPrintPdf()">Print / Save PDF</button>
+          <button class="btn" type="button" onclick="msPrintPdf()" title="Local browser print fallback">Print / Save PDF</button>
+          <button class="btn btn-soft" id="ms-btn-dl-pdf-cr" type="button" onclick="msDownloadPdfViaCloudRun()">Download PDF</button>
+          <button class="btn btn-primary" id="ms-btn-save-pdf-cr" type="button" onclick="msSavePdfToDriveViaCloudRun()">Save PDF to Drive</button>
           <input id="ms-pdf-upload-input" type="file" accept="application/pdf,.pdf" style="display:none;" onchange="msHandlePdfFileInput(this)" />
-          <button class="btn btn-soft ms-drop-btn" id="ms-btn-upload-pdf" type="button"
+          <button class="btn ms-drop-btn" id="ms-btn-upload-pdf" type="button"
             onclick="document.getElementById('ms-pdf-upload-input').click()"
             ondragover="msPdfDragOver(event)"
             ondragleave="msPdfDragLeave(event)"
             ondrop="msPdfDrop(event)"
-            title="Click to select or drag-and-drop your printed PDF to auto-file into Teaching Materials on Drive">
-            &#8679; Upload PDF to Drive
+            title="Optional: click or drag-and-drop an existing PDF to file into Drive">
+            &#8679; Upload
           </button>
         </div>
         <div id="ms-dir-actions" style="display:none; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -2191,6 +2193,33 @@
             </div>
             <div style="font-size:12px; color:#6B7280; margin-top:7px;">
               Material Studio auto-routes saved PDFs into curriculum subfolders (<code>IBDP Chemistry</code>, <code>GCE AL Chemistry</code>, <code>IGCSE Sciences</code>) or <code>_TEST</code> when Test Mode is ON.
+            </div>
+          </div>
+        </section>
+
+        <!-- Card 1C: Cloud Run PDF Renderer (Playwright Chromium) -->
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Cloud Run PDF Renderer (Material Studio 1-Click Vector PDF)</h2>
+            <button class="btn btn-soft btn-sm" id="testPdfServiceBtn" type="button" onclick="testPdfRendererUi()">Test PDF Service</button>
+          </div>
+          <div class="card-body">
+            <div class="controls-row">
+              <div class="field" style="flex:1.4; min-width:250px;">
+                <label for="settingsPdfUrlInput">Cloud Run PDF Renderer URL</label>
+                <input id="settingsPdfUrlInput" type="url" placeholder="https://ntk-pdf-renderer-ba2q6ktp6a-df.a.run.app/render-pdf" />
+              </div>
+              <div class="field" style="flex:1; min-width:210px;">
+                <label for="settingsPdfKeyInput">
+                  <span>PDF Renderer API Key (stored privately in UserProperties)</span>
+                  <button class="btn btn-sm" type="button" style="padding:1px 7px; font-size:11px;" onclick="togglePdfKeyVisibility(this)">Show</button>
+                </label>
+                <input id="settingsPdfKeyInput" type="password" placeholder="Paste ntk_... API key" autocomplete="off" />
+              </div>
+              <button class="btn btn-primary" id="savePdfSettingsBtn" type="button" onclick="savePdfRendererUi()">Save PDF Settings</button>
+            </div>
+            <div style="font-size:12px; color:#6B7280; margin-top:7px;">
+              Powers 1-click <strong>Download PDF</strong> and <strong>Save PDF to Drive</strong> in Material Studio with headless Chromium, full KaTeX + mhchem rendering, and native <code>Page X of Y</code> footers.
             </div>
           </div>
         </section>
@@ -6448,6 +6477,136 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       };
       reader.readAsDataURL(file);
     }
+    /* ==================== STANDALONE HTML + CLOUD RUN PDF RENDERER ==================== */
+    function msBuildStandaloneHtml(smartTitle, forCloudRun) {
+      const previewEl = document.getElementById('ms-a4-preview');
+      if (!previewEl) return '';
+      const styles = Array.from(document.querySelectorAll('style'))
+        .filter((s) => !(forCloudRun && s.id === 'ms-dynamic-print-footer'))
+        .map((s) => s.textContent || '')
+        .join('\n');
+      const duplexCls = msState.duplex ? 'ms-duplex-enabled' : '';
+      const pageRule = forCloudRun ? '@page { size: A4 portrait; }' : '';
+      const autoPrintScript = forCloudRun ? '' : `
+  <script>
+    window.addEventListener('afterprint', function() { window.close(); });
+    window.addEventListener('load', function() {
+      var trigger = function() { setTimeout(function() { window.focus(); window.print(); }, 250); };
+      if (document.fonts && document.fonts.ready) { document.fonts.ready.then(trigger); } else { trigger(); }
+    });
+  <\/script>`;
+
+      return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>${escapeHtml(smartTitle)}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <style>
+    ${styles}
+    ${pageRule}
+    body { display: block !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
+    .test-mode-banner { display: none !important; }
+    #ms-a4-preview.ms-a4-sheet { box-shadow: none !important; border: none !important; padding: 0 !important; max-width: none !important; min-height: auto !important; margin: 0 !important; }
+    #ms-a4-preview .exam-footer { display: none !important; }
+    #ms-a4-preview .page-break-before { page-break-before: always !important; break-before: page !important; border-top: none !important; margin-top: 0 !important; padding-top: 0 !important; }
+    body.ms-duplex-enabled #ms-a4-preview .duplex-blank-page { display: flex !important; page-break-before: always !important; break-before: page !important; height: 250mm; align-items: center; justify-content: center; color: #9ca3af; font-family: Arial, sans-serif; font-size: 8.5pt; letter-spacing: 0.08em; text-transform: uppercase; }
+  </style>
+</head>
+<body class="ms-printing ${duplexCls}">
+  <div id="ms-a4-preview" class="ms-a4-sheet">${previewEl.innerHTML}</div>${autoPrintScript}
+</body>
+</html>`;
+    }
+
+    function msBuildCloudRunPayload() {
+      const smartTitle = msGetFilename();
+      const activeMode = msGetActiveMode();
+      const activeSyl = msGetActiveSyllabus();
+      return {
+        html: msBuildStandaloneHtml(smartTitle, true),
+        footerLeft: msGetFooterSyllabusLabel(),
+        studentName: msState.studentName || '',
+        date: msState.date || msGetTodayHk(),
+        level: msState.level || '',
+        subject: msState.subject || '',
+        syllabusId: msState.syllabusId || '',
+        syllabusName: activeSyl ? activeSyl.name : '',
+        syllabusCode: msState.syllabusCode || '',
+        topic: msState.topic || '',
+        mode: activeMode,
+        view: msState.view || 'student'
+      };
+    }
+
+    function msSavePdfToDriveViaCloudRun() {
+      if (typeof hubState !== 'undefined' && !hubState.hasPdfRendererKey) {
+        showToast('Please paste & save your PDF Renderer API Key in Settings (Tab 00) first.', true);
+        return;
+      }
+      const btn = document.getElementById('ms-btn-save-pdf-cr');
+      btn.disabled = true;
+      btn.textContent = 'Rendering & Saving...';
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false;
+          btn.textContent = 'Save PDF to Drive';
+          if (res && res.entry && typeof msDirUpsertEntry === 'function') {
+            msDirUpsertEntry(res.entry);
+          }
+          showToast(
+            (res && res.message) || 'Saved PDF to Drive!',
+            false,
+            res && (res.url || res.fileUrl) ? (res.url || res.fileUrl) : '',
+            'Open in Drive ↗'
+          );
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false;
+          btn.textContent = 'Save PDF to Drive';
+          showToast((err && err.message) || 'Failed to render/save PDF.', true);
+        })
+        .saveMaterialPdfToDrive(msBuildCloudRunPayload());
+    }
+
+    function msDownloadPdfViaCloudRun() {
+      if (typeof hubState !== 'undefined' && !hubState.hasPdfRendererKey) {
+        showToast('Please paste & save your PDF Renderer API Key in Settings (Tab 00) first.', true);
+        return;
+      }
+      const btn = document.getElementById('ms-btn-dl-pdf-cr');
+      btn.disabled = true;
+      btn.textContent = 'Rendering PDF...';
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false;
+          btn.textContent = 'Download PDF';
+          if (!res || !res.pdfBase64) {
+            showToast('No PDF data returned from renderer.', true);
+            return;
+          }
+          const bin = atob(res.pdfBase64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const blob = new Blob([bytes], { type: 'application/pdf' });
+          const blobUrl = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = blobUrl;
+          a.download = res.fileName || (msGetFilename() + '.pdf');
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+          showToast(`Downloaded ${res.fileName || (msGetFilename() + '.pdf')}`);
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false;
+          btn.textContent = 'Download PDF';
+          showToast((err && err.message) || 'PDF download failed.', true);
+        })
+        .downloadMaterialPdf(msBuildCloudRunPayload());
+    }
+
     function msPrintPdf() {
       const previewEl = document.getElementById('ms-a4-preview');
       if (!previewEl) return;
@@ -6466,35 +6625,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         return;
       }
 
-      const mainStyles = Array.from(document.querySelectorAll('style')).map((s) => s.textContent || '').join('\n');
-      const duplexCls = msState.duplex ? 'ms-duplex-enabled' : '';
-      const docHtml = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <title>${escapeHtml(smartTitle)}</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
-  <style>
-    ${mainStyles}
-    body { display: block !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
-    .test-mode-banner { display: none !important; }
-    #ms-a4-preview.ms-a4-sheet { box-shadow: none !important; border: none !important; padding: 0 !important; max-width: none !important; min-height: auto !important; margin: 0 !important; }
-    #ms-a4-preview .exam-footer { display: none !important; }
-    #ms-a4-preview .page-break-before { page-break-before: always !important; break-before: page !important; border-top: none !important; margin-top: 0 !important; padding-top: 0 !important; }
-    body.ms-duplex-enabled #ms-a4-preview .duplex-blank-page { display: flex !important; page-break-before: always !important; break-before: page !important; height: 250mm; align-items: center; justify-content: center; color: #9ca3af; font-family: Arial, sans-serif; font-size: 8.5pt; letter-spacing: 0.08em; text-transform: uppercase; }
-  </style>
-</head>
-<body class="ms-printing ${duplexCls}">
-  <div id="ms-a4-preview" class="ms-a4-sheet">${previewEl.innerHTML}</div>
-  <script>
-    window.addEventListener('afterprint', function() { window.close(); });
-    window.addEventListener('load', function() {
-      var trigger = function() { setTimeout(function() { window.focus(); window.print(); }, 250); };
-      if (document.fonts && document.fonts.ready) { document.fonts.ready.then(trigger); } else { trigger(); }
-    });
-  <\/script>
-</body>
-</html>`;
+      const docHtml = msBuildStandaloneHtml(smartTitle, false);
       printWin.document.open();
       printWin.document.write(docHtml);
       printWin.document.close();
@@ -6759,6 +6890,8 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
           hubState.testMode = Boolean(res.testMode);
           hubState.testEmail = res.testEmail || 'jack.kwok@ntk.edu.hk';
           hubState.materialsFolderUrl = res.materialsFolderUrl || '';
+          hubState.pdfRendererUrl = res.pdfRendererUrl || 'https://ntk-pdf-renderer-ba2q6ktp6a-df.a.run.app/render-pdf';
+          hubState.hasPdfRendererKey = Boolean(res.hasPdfRendererKey);
           hubState.staff = res.staff || [];
           hubState.tabPrefs = res.tabPrefs || [];
 
@@ -6766,6 +6899,11 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
           const mfLink = document.getElementById('settingsMaterialsFolderLink');
           if (mfInp) mfInp.value = hubState.materialsFolderUrl;
           if (mfLink && hubState.materialsFolderUrl) mfLink.href = hubState.materialsFolderUrl;
+
+          const pdfUrlInp = document.getElementById('settingsPdfUrlInput');
+          const pdfKeyInp = document.getElementById('settingsPdfKeyInput');
+          if (pdfUrlInp) pdfUrlInp.value = hubState.pdfRendererUrl;
+          if (pdfKeyInp) pdfKeyInp.value = res.pdfRendererKey || '';
 
           applyTestModeUi();
           renderSidebarNav();
@@ -6834,6 +6972,51 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
           showToast((err && err.message) || 'Invalid folder URL/ID or no access.', true);
         })
         .saveMaterialsFolderSetting(val);
+    }
+
+    function togglePdfKeyVisibility(btnEl) {
+      const inp = document.getElementById('settingsPdfKeyInput');
+      if (!inp) return;
+      const isPwd = inp.type === 'password';
+      inp.type = isPwd ? 'text' : 'password';
+      if (btnEl) btnEl.textContent = isPwd ? 'Hide' : 'Show';
+    }
+
+    function savePdfRendererUi() {
+      const urlVal = (document.getElementById('settingsPdfUrlInput')?.value || '').trim();
+      const keyVal = (document.getElementById('settingsPdfKeyInput')?.value || '').trim();
+      const btn = document.getElementById('savePdfSettingsBtn');
+      btn.disabled = true; btn.textContent = 'Saving...';
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Save PDF Settings';
+          hubState.pdfRendererUrl = res.url || urlVal;
+          hubState.hasPdfRendererKey = Boolean(res.hasApiKey);
+          const urlInp = document.getElementById('settingsPdfUrlInput');
+          if (urlInp) urlInp.value = hubState.pdfRendererUrl;
+          showToast(res.message || 'Saved Cloud Run PDF Renderer settings.');
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Save PDF Settings';
+          showToast((err && err.message) || 'Failed to save PDF settings.', true);
+        })
+        .savePdfRendererSettings({ url: urlVal, apiKey: keyVal });
+    }
+
+    function testPdfRendererUi() {
+      const urlVal = (document.getElementById('settingsPdfUrlInput')?.value || '').trim();
+      const btn = document.getElementById('testPdfServiceBtn');
+      btn.disabled = true; btn.textContent = 'Testing...';
+      google.script.run
+        .withSuccessHandler((res) => {
+          btn.disabled = false; btn.textContent = 'Test PDF Service';
+          showToast((res && res.message) || 'PDF Renderer is online (HTTP 200 OK).');
+        })
+        .withFailureHandler((err) => {
+          btn.disabled = false; btn.textContent = 'Test PDF Service';
+          showToast((err && err.message) || 'PDF Renderer health check failed.', true);
+        })
+        .testPdfRendererHealth(urlVal);
     }
 
     function renderSidebarNav() {
