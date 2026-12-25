@@ -711,6 +711,81 @@
     .cc-picker-item:hover { background: #F9FAFB; }
     .cc-picker-item input { width: auto; margin: 0; }
 
+    /* Preview Modal Table Scroll Fix & Tab 5 Customizer */
+    .preview-table-scroll {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+    }
+    .preview-table-scroll table {
+      width: max-content;
+      min-width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .preview-table-scroll th {
+      position: static;
+      white-space: nowrap;
+      background: var(--ntk-red);
+      color: #fff;
+      padding: 7px 9px;
+      border: 1px solid var(--ntk-red-dark);
+      text-align: left;
+    }
+    .preview-table-scroll td {
+      border: 1px solid var(--border);
+      padding: 6px 9px;
+      white-space: nowrap;
+    }
+    .preview-table-scroll tr.rd-row-excluded td {
+      opacity: 0.45;
+      background: #F9FAFB;
+      text-decoration: line-through;
+    }
+    .rd-table-opts {
+      background: #F9FAFB;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .rd-col-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px 8px;
+      margin-top: 8px;
+    }
+    .rd-col-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      color: #374151;
+      cursor: pointer;
+    }
+    .rd-col-item input { width: auto; margin: 0; }
+    .rd-mat-btn {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #F9FAFB;
+      color: #4B5563;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .rd-mat-btn:hover { background: #F3F4F6; }
+    .rd-mat-btn.sent {
+      background: #ECFDF5;
+      border-color: #6EE7B7;
+      color: #047857;
+    }
+
     @page { size: A4 portrait; margin: 12mm 12mm 16mm 12mm; }
     @media print {
       body.ms-printing { display: block !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
@@ -730,7 +805,7 @@
       <div class="brand-text">
         <div class="brand-title">Daily Work Hub</div>
         <div class="brand-sub">NTK Academic Group</div>
-        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.24</div>
+        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.25</div>
       </div>
     </div>
     <nav class="nav" id="sidebarNav">
@@ -1465,6 +1540,22 @@
                 <label for="rdBillSearch">Filter Course / Student</label>
                 <input id="rdBillSearch" type="text" placeholder="e.g. Winter, Chem..." />
               </div>
+              <div class="field" style="max-width:145px;">
+                <label>Session # (Min–Max)</label>
+                <div style="display:flex; gap:4px; align-items:center;">
+                  <input id="rdSessionMin" type="number" min="1" placeholder="Min" style="padding:8px 6px;" />
+                  <span style="color:#9CA3AF;">–</span>
+                  <input id="rdSessionMax" type="number" min="1" placeholder="Max" style="padding:8px 6px;" />
+                </div>
+              </div>
+              <div class="field" style="max-width:155px;">
+                <label>Lessons / Teacher</label>
+                <div style="display:flex; gap:4px; align-items:center;">
+                  <input id="rdTeacherCountMin" type="number" min="1" placeholder="Min" style="padding:8px 6px;" />
+                  <span style="color:#9CA3AF;">–</span>
+                  <input id="rdTeacherCountMax" type="number" min="1" placeholder="Max" style="padding:8px 6px;" />
+                </div>
+              </div>
               <button class="btn btn-primary" id="rdScanBtn" type="button" onclick="scanRdGroupsUi()" disabled>Scan &amp; Build Groups</button>
             </div>
           </div>
@@ -1489,9 +1580,27 @@
                 <label for="rdSubjectInput">Subject Prefix</label>
                 <input id="rdSubjectInput" type="text" oninput="syncCurrentRdTemplate()" />
               </div>
+              <div class="rd-table-opts">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                  <label style="display:inline-flex; align-items:center; gap:7px; font-size:12.5px; font-weight:700; color:#18181B; cursor:pointer; margin:0;">
+                    <input type="checkbox" id="rdIncludeTableCheck" checked onchange="onRdIncludeTableChanged()" style="width:auto; margin:0;" />
+                    Include schedule table in email
+                  </label>
+                  <span id="rdColCountBadge" style="font-size:11.5px; color:#6B7280;">17 cols</span>
+                </div>
+                <details id="rdColDetails" style="margin-top:7px;">
+                  <summary style="font-size:12px; font-weight:600; color:#A60B2B; cursor:pointer; user-select:none;">Customize Table Columns</summary>
+                  <div style="display:flex; gap:6px; margin-top:7px; flex-wrap:wrap; align-items:center;">
+                    <button class="btn btn-sm" type="button" style="padding:2px 8px; font-size:11px;" onclick="rdSetColumnPreset('all')">All (17)</button>
+                    <button class="btn btn-sm" type="button" style="padding:2px 8px; font-size:11px;" onclick="rdSetColumnPreset('compact')">Compact</button>
+                    <span style="font-size:11px; color:#6B7280;">* <em>Original Teacher</em> auto-hides when same as Teacher.</span>
+                  </div>
+                  <div class="rd-col-grid" id="rdColChecklist"></div>
+                </details>
+              </div>
               <div class="field" style="margin-bottom:0;">
-                <label for="rdBodyInput">Message Body (HTML schedule table is appended automatically)</label>
-                <textarea id="rdBodyInput" style="min-height:190px;" oninput="syncCurrentRdTemplate()"></textarea>
+                <label for="rdBodyInput">Message Body (HTML schedule table is appended when enabled)</label>
+                <textarea id="rdBodyInput" style="min-height:170px;" oninput="syncCurrentRdTemplate()"></textarea>
               </div>
             </div>
           </section>
@@ -1507,7 +1616,7 @@
             </div>
             <div class="card-body">
               <div id="rdUnmatchedBox" style="display:none; background:#FFFBEB; border:1px solid #FDE68A; color:#92400E; padding:9px 12px; border-radius:8px; font-size:12.5px; margin-bottom:12px;"></div>
-              <div class="table-wrap" style="max-height:420px;">
+              <div class="table-wrap" style="max-height:440px;">
                 <table>
                   <thead>
                     <tr>
@@ -1515,11 +1624,12 @@
                       <th>Course / Student</th>
                       <th>Teachers (To)</th>
                       <th style="width:74px;">Type</th>
+                      <th style="width:118px;">Materials</th>
                       <th style="width:68px;">Preview</th>
                     </tr>
                   </thead>
                   <tbody id="rdGroupsTbody">
-                    <tr><td colspan="5" style="text-align:center; padding:24px; color:#6B7280;">Pick a date range &amp; arrangement type above, then click <strong>Scan &amp; Build Groups</strong>.</td></tr>
+                    <tr><td colspan="6" style="text-align:center; padding:24px; color:#6B7280;">Pick a date range &amp; arrangement type above, then click <strong>Scan &amp; Build Groups</strong>.</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -2156,16 +2266,16 @@
 
   <!-- Course Feedback Preview Modal -->
   <div class="modal-backdrop" id="cfPreviewModal">
-    <div class="modal" style="max-width:860px;">
+    <div class="modal" style="max-width:940px; width:95vw;">
       <div class="modal-head">Course Feedback Email Preview</div>
-      <div class="modal-body" style="max-height:72vh; overflow:auto;">
+      <div class="modal-body" style="max-height:76vh; overflow-y:auto;">
         <div style="background:#F9FAFB; padding:10px 12px; border-radius:8px; border:1px solid #E5E7EB; font-size:12.5px; margin-bottom:12px;">
           <div><strong>To:</strong> <span id="cfPrevTo"></span></div>
           <div><strong>CC:</strong> <span id="cfPrevCc"></span></div>
           <div><strong>Subject:</strong> <span id="cfPrevSubject"></span></div>
         </div>
         <div id="cfPrevBody" style="margin-bottom:12px; font-size:13.5px; line-height:1.6;"></div>
-        <div id="cfPrevTable" style="overflow:auto;"></div>
+        <div id="cfPrevTable" class="preview-table-scroll"></div>
       </div>
       <div class="modal-foot">
         <button class="btn" type="button" onclick="closeCfPreviewModal()">Close</button>
@@ -2175,19 +2285,26 @@
 
   <!-- Report Dispatcher Preview Modal -->
   <div class="modal-backdrop" id="rdPreviewModal">
-    <div class="modal" style="max-width:860px;">
-      <div class="modal-head">Email Preview</div>
-      <div class="modal-body" style="max-height:72vh; overflow:auto;">
+    <div class="modal" style="max-width:960px; width:95vw;">
+      <div class="modal-head">Email Preview &amp; Row Selection</div>
+      <div class="modal-body" style="max-height:76vh; overflow-y:auto;">
         <div style="background:#F9FAFB; padding:10px 12px; border-radius:8px; border:1px solid #E5E7EB; font-size:12.5px; margin-bottom:12px;">
           <div><strong>To:</strong> <span id="rdPrevTo"></span></div>
           <div><strong>CC:</strong> <span id="rdPrevCc"></span></div>
           <div><strong>Subject:</strong> <span id="rdPrevSubject"></span></div>
         </div>
         <div id="rdPrevBody" style="margin-bottom:12px; font-size:13.5px; line-height:1.6;"></div>
-        <div id="rdPrevTable" style="overflow:auto;"></div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+          <div id="rdPrevRowMeta" style="font-size:12px; color:#4B5563; font-weight:600;"></div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-sm" type="button" onclick="rdPreviewSelectAllRows(true)">All Rows</button>
+            <button class="btn btn-sm" type="button" onclick="rdPreviewSelectAllRows(false)">None</button>
+          </div>
+        </div>
+        <div id="rdPrevTable" class="preview-table-scroll"></div>
       </div>
       <div class="modal-foot">
-        <button class="btn" type="button" onclick="closeRdPreviewModal()">Close</button>
+        <button class="btn btn-primary" type="button" onclick="closeRdPreviewModal()">Done</button>
       </div>
     </div>
   </div>
@@ -3383,11 +3500,29 @@
     }
 
     /* ==================== TAB 5 LOGIC (REPORT DISPATCHER) ==================== */
+    const RD_DEFAULT_COLS = [
+      'Student ID', 'Student Name', 'Date', 'System', 'Subject',
+      'Level', 'Type', 'Bill Name', 'Session', 'Start Time',
+      'End Time', 'Teacher', 'School', 'Student Grade', 'Handled By',
+      'Course Code', 'Original Teacher'
+    ];
+    const RD_COMPACT_COLS = [
+      'Student Name', 'Date', 'Subject', 'Type', 'Bill Name',
+      'Session', 'Start Time', 'End Time', 'Teacher', 'Original Teacher'
+    ];
+
     let rdState = {
       config: null,
+      allColumns: RD_DEFAULT_COLS.slice(),
+      includeTable: true,
+      selectedColumns: RD_DEFAULT_COLS.slice(),
       groups: [],
       selectedKeys: new Set(),
-      sentMap: {}
+      excludedRowsByGroup: {},
+      sentMap: {},
+      testSentMap: {},
+      materialsLog: {},
+      previewIdx: -1
     };
 
     window.addEventListener('DOMContentLoaded', () => {
@@ -3395,13 +3530,59 @@
         .withSuccessHandler((res) => {
           if (!res || !res.config) return;
           rdState.config = res.config;
+          rdState.allColumns = Array.isArray(res.allColumns) && res.allColumns.length ? res.allColumns : RD_DEFAULT_COLS.slice();
+          rdState.includeTable = res.config.includeTable !== false;
+          rdState.selectedColumns = Array.isArray(res.config.selectedColumns) && res.config.selectedColumns.length
+            ? res.config.selectedColumns.slice()
+            : rdState.allColumns.slice();
+          rdState.sentMap = res.sentLog || {};
+          rdState.materialsLog = res.materialsLog || {};
+
           document.getElementById('rdCcInput').value = res.config.ccList || '';
+          document.getElementById('rdIncludeTableCheck').checked = rdState.includeTable;
           if (typeof renderCcPicker === 'function') renderCcPicker('rdCcInput');
+          renderRdColChecklist();
           onRdScenarioChanged();
           syncRdMonthsFromEnr();
         })
         .getReportDispatcherConfig();
     });
+
+    function onRdIncludeTableChanged() {
+      rdState.includeTable = document.getElementById('rdIncludeTableCheck').checked;
+      updateRdColBadge();
+    }
+
+    function updateRdColBadge() {
+      const el = document.getElementById('rdColCountBadge');
+      if (!el) return;
+      el.textContent = rdState.includeTable ? `${rdState.selectedColumns.length} / ${rdState.allColumns.length} cols` : 'Table OFF';
+    }
+
+    function renderRdColChecklist() {
+      const wrap = document.getElementById('rdColChecklist');
+      if (!wrap) return;
+      const selSet = new Set(rdState.selectedColumns);
+      wrap.innerHTML = rdState.allColumns.map((col) => {
+        const checked = selSet.has(col) ? 'checked' : '';
+        const safeCol = col.replace(/'/g, "\\'");
+        return `<label class="rd-col-item"><input type="checkbox" ${checked} onchange="toggleRdCol('${safeCol}', this.checked)" /><span>${escapeHtml(col)}</span></label>`;
+      }).join('');
+      updateRdColBadge();
+    }
+
+    function toggleRdCol(colName, checked) {
+      const selSet = new Set(rdState.selectedColumns);
+      if (checked) selSet.add(colName);
+      else selSet.delete(colName);
+      rdState.selectedColumns = rdState.allColumns.filter((c) => selSet.has(c));
+      updateRdColBadge();
+    }
+
+    function rdSetColumnPreset(preset) {
+      rdState.selectedColumns = preset === 'compact' ? RD_COMPACT_COLS.slice() : rdState.allColumns.slice();
+      renderRdColChecklist();
+    }
 
     function syncRdMonthsFromEnr() {
       const sel = document.getElementById('rdMonthSelect');
@@ -3466,6 +3647,8 @@
         })
         .saveReportDispatcherConfig({
           ccList: document.getElementById('rdCcInput').value,
+          includeTable: rdState.includeTable,
+          selectedColumns: rdState.selectedColumns,
           templates: rdState.config.templates
         });
     }
@@ -3501,6 +3684,7 @@
         .withSuccessHandler((res) => {
           btn.disabled = false; btn.textContent = 'Scan & Build Groups';
           rdState.groups = res.groups || [];
+          rdState.excludedRowsByGroup = {};
           rdState.selectedKeys.clear();
           rdState.groups.forEach((g) => {
             if (g.emails && g.emails.length > 0) rdState.selectedKeys.add(g.key);
@@ -3530,8 +3714,104 @@
           endDate: document.getElementById('rdEndDate').value,
           scenario: document.getElementById('rdScenarioSelect').value,
           groupingType: document.getElementById('rdGroupingSelect').value,
-          billSearch: document.getElementById('rdBillSearch').value
+          billSearch: document.getElementById('rdBillSearch').value,
+          sessionMin: document.getElementById('rdSessionMin').value,
+          sessionMax: document.getElementById('rdSessionMax').value,
+          teacherCountMin: document.getElementById('rdTeacherCountMin').value,
+          teacherCountMax: document.getElementById('rdTeacherCountMax').value
         });
+    }
+
+    function getRdExcludedSet(groupKey) {
+      if (!rdState.excludedRowsByGroup[groupKey]) {
+        rdState.excludedRowsByGroup[groupKey] = new Set();
+      }
+      return rdState.excludedRowsByGroup[groupKey];
+    }
+
+    /**
+     * Computes the effective email table & body for a group, applying:
+     *   1. Row-level exclusions
+     *   2. Column checkboxes + Include Table toggle
+     *   3. Smart Original Teacher hiding (omits column & sub note if Original Teacher === Current Teacher on all included rows)
+     */
+    function computeRdEffectiveEmail(g) {
+      const headers = g.headers || RD_DEFAULT_COLS;
+      const allRows = g.rows || [];
+      const exclSet = getRdExcludedSet(g.key);
+
+      const includedRows = [];
+      allRows.forEach((row, rIdx) => {
+        if (!exclSet.has(rIdx)) includedRows.push(row);
+      });
+
+      const teacherColIdx = headers.indexOf('Teacher');
+      const origColIdx = headers.indexOf('Original Teacher');
+      const typeColIdx = headers.indexOf('Type');
+      const codeColIdx = headers.indexOf('Course Code');
+
+      // Smart Original Teacher check across included rows
+      let hasDistinctOrigTeacher = false;
+      const subNotesSet = {};
+      includedRows.forEach((row) => {
+        const currT = teacherColIdx > -1 ? String(row[teacherColIdx] || '').trim() : '';
+        const origT = origColIdx > -1 ? String(row[origColIdx] || '').trim() : '';
+        const typeStr = typeColIdx > -1 ? String(row[typeColIdx] || '').trim() : '';
+        const codeStr = codeColIdx > -1 ? String(row[codeColIdx] || '').trim() : '';
+        if (origT && currT && origT.toLowerCase() !== currT.toLowerCase()) {
+          hasDistinctOrigTeacher = true;
+          if (/co[\s-]*pl/i.test(typeStr)) {
+            subNotesSet[(codeStr ? codeStr + ': ' : '') + 'Original teacher is ' + origT + ' (covered by ' + currT + ')'] = true;
+          }
+        }
+      });
+
+      const selSet = new Set(rdState.selectedColumns);
+      const origSelectedByUser = selSet.has('Original Teacher');
+      const origAutoHidden = origSelectedByUser && !hasDistinctOrigTeacher;
+
+      const activeColIndices = [];
+      const activeHeaders = [];
+      headers.forEach((h, idx) => {
+        if (!selSet.has(h)) return;
+        if (h === 'Original Teacher' && !hasDistinctOrigTeacher) return;
+        activeColIndices.push(idx);
+        activeHeaders.push(h);
+      });
+
+      const filteredRows = includedRows.map((row) => activeColIndices.map((ci) => row[ci]));
+
+      let body = document.getElementById('rdBodyInput').value;
+      const subNotes = Object.keys(subNotesSet).sort();
+      if (subNotes.length > 0) {
+        body += '\n\nOriginal Course Teacher Note (for sub teacher reference):\n' +
+          subNotes.map((n) => '• ' + n).join('\n');
+      }
+
+      return {
+        includeTable: rdState.includeTable,
+        headers: activeHeaders,
+        rows: filteredRows,
+        activeColIndices: activeColIndices,
+        body: body,
+        origAutoHidden: origAutoHidden,
+        totalRows: allRows.length,
+        includedCount: includedRows.length
+      };
+    }
+
+    function toggleRdMaterialsUi(idx) {
+      const g = rdState.groups[idx];
+      if (!g) return;
+      const currentlySent = Boolean(rdState.materialsLog[g.key]);
+      google.script.run
+        .withSuccessHandler((res) => {
+          rdState.materialsLog = res.materialsLog || rdState.materialsLog;
+          renderRdGroupsTable();
+          showToast(currentlySent ? 'Marked materials as Not Sent.' : 'Marked materials as Sent.');
+        })
+        .withFailureHandler((err) => showToast((err && err.message) || 'Failed to update materials status.', true))
+        .toggleRdMaterialsSent(g.key, !currentlySent);
     }
 
     function renderRdGroupsTable() {
@@ -3539,7 +3819,7 @@
       document.getElementById('rdGroupCount').textContent = rdState.groups.length;
 
       if (rdState.groups.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:#6B7280;">No groups matched your date range and arrangement type.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:#6B7280;">No groups matched your filters.</td></tr>';
         document.getElementById('rdMasterCheck').checked = false;
         updateRdSelectionBar();
         return;
@@ -3547,7 +3827,19 @@
 
       tbody.innerHTML = rdState.groups.map((g, idx) => {
         const checked = rdState.selectedKeys.has(g.key) ? 'checked' : '';
-        const sentStatus = rdState.sentMap[g.key] || '';
+        const testStatus = rdState.testSentMap[g.key] || '';
+        const prodStatus = rdState.sentMap[g.key] || '';
+        const sentStatus = testStatus || prodStatus;
+        const matStatus = rdState.materialsLog[g.key] || '';
+        const exclCount = getRdExcludedSet(g.key).size;
+        const inclCount = Math.max(0, g.rowCount - exclCount);
+        const lessonLabel = exclCount > 0 ? `${inclCount}/${g.rowCount} lessons` : `${g.rowCount} lesson(s)`;
+
+        const teacherLabels = (g.teachers || []).map((t) => {
+          const cnt = g.teacherCounts && g.teacherCounts[t];
+          return cnt ? `${t} (${cnt})` : t;
+        }).join(', ');
+
         const typeBadge = g.detectedType === 'both'
           ? '<span class="badge" style="background:#FEF2F2; color:#B91C1C;">Both</span>'
           : g.detectedType === 'co_plw'
@@ -3561,14 +3853,20 @@
             <td><input type="checkbox" ${checked} ${g.emails.length === 0 ? 'disabled' : ''} onchange="toggleRdRow(${idx}, this.checked)" /></td>
             <td>
               <div style="font-weight:600;">${escapeHtml(g.billName || g.studentName)}</div>
-              <div style="font-size:11.5px; color:#6B7280;">${escapeHtml((g.students || []).join(', '))} • ${g.rowCount} lesson(s)</div>
-              ${sentStatus ? `<div style="font-size:11px; color:${sentStatus.startsWith('Test') ? '#B45309' : '#047857'}; font-weight:600; margin-top:2px;">${escapeHtml(sentStatus)}</div>` : ''}
+              <div style="font-size:11.5px; color:#6B7280;">${escapeHtml((g.students || []).join(', '))} • ${lessonLabel}</div>
+              ${sentStatus ? `<div style="font-size:11px; color:${testStatus ? '#B45309' : '#047857'}; font-weight:600; margin-top:2px;">${escapeHtml(sentStatus)}</div>` : ''}
             </td>
             <td>
-              <div style="font-size:12.5px; font-weight:600;">${escapeHtml((g.teachers || []).join(', '))}</div>
+              <div style="font-size:12.5px; font-weight:600;">${escapeHtml(teacherLabels)}</div>
               <div style="font-size:11.5px; color:${g.emails.length ? '#6B7280' : '#B91C1C'};">${g.emails.length ? escapeHtml(g.emails.join(', ')) : 'No matched email'}</div>
             </td>
             <td>${typeBadge}</td>
+            <td>
+              <button class="rd-mat-btn ${matStatus ? 'sent' : ''}" type="button" title="${escapeHtml(matStatus || 'Click to mark Materials Sent')}" onclick="toggleRdMaterialsUi(${idx})">
+                ${matStatus ? '&#10003; Sent' : 'Not Sent'}
+              </button>
+              ${matStatus ? `<div style="font-size:10px; color:#6B7280; margin-top:2px;">${escapeHtml(matStatus.replace('Materials Sent: ', ''))}</div>` : ''}
+            </td>
             <td><button class="btn btn-sm" type="button" onclick="openRdPreview(${idx})">View</button></td>
           </tr>
         `;
@@ -3600,35 +3898,77 @@
       document.getElementById('rdSendBtn').disabled = n === 0;
     }
 
-    function buildRdBodyForGroup(g) {
-      let body = document.getElementById('rdBodyInput').value;
-      if (g && Array.isArray(g.subNotes) && g.subNotes.length > 0) {
-        body += '\n\nOriginal Course Teacher Note (for sub teacher reference):\n' +
-          g.subNotes.map((n) => '• ' + n).join('\n');
-      }
-      return body;
-    }
     function openRdPreview(idx) {
       const g = rdState.groups[idx];
       if (!g) return;
+      rdState.previewIdx = idx;
+      renderRdPreviewModalContent();
+      document.getElementById('rdPreviewModal').classList.add('open');
+    }
+
+    function renderRdPreviewModalContent() {
+      const g = rdState.groups[rdState.previewIdx];
+      if (!g) return;
+      const eff = computeRdEffectiveEmail(g);
+      const exclSet = getRdExcludedSet(g.key);
+
       document.getElementById('rdPrevTo').textContent = (g.emails || []).join(', ') || '(No matched email)';
       document.getElementById('rdPrevCc').textContent = document.getElementById('rdCcInput').value.trim() || '(None)';
       document.getElementById('rdPrevSubject').textContent = buildRdSubjectForGroup(g);
-      document.getElementById('rdPrevBody').innerHTML = escapeHtml(buildRdBodyForGroup(g)).replace(/\n/g, '<br>');
+      document.getElementById('rdPrevBody').innerHTML = escapeHtml(eff.body).replace(/\n/g, '<br>');
 
-      let tbl = '<table style="width:100%; border-collapse:collapse; font-size:12px;"><thead><tr>';
-      (g.headers || []).forEach((h) => { tbl += `<th style="background:#A60B2B; color:#fff; padding:6px;">${escapeHtml(h)}</th>`; });
+      const metaParts = [`Included rows: ${eff.includedCount} / ${eff.totalRows}`];
+      if (!eff.includeTable) metaParts.push('Schedule table is OFF (body-only email)');
+      if (eff.origAutoHidden) metaParts.push('"Original Teacher" auto-hidden (same as Teacher)');
+      document.getElementById('rdPrevRowMeta').textContent = metaParts.join('  •  ');
+
+      const tblWrap = document.getElementById('rdPrevTable');
+      if (!eff.includeTable) {
+        tblWrap.innerHTML = '<div style="padding:16px; text-align:center; color:#6B7280; font-size:12.5px;">Schedule table is disabled for outgoing emails. Enable "Include schedule table in email" in Section 2 to attach it.</div>';
+        return;
+      }
+
+      let tbl = '<table><thead><tr><th style="width:36px; text-align:center;">Inc.</th>';
+      eff.headers.forEach((h) => { tbl += `<th>${escapeHtml(h)}</th>`; });
       tbl += '</tr></thead><tbody>';
-      (g.rows || []).forEach((r) => {
-        tbl += '<tr>' + r.map((c) => `<td style="border:1px solid #E5E7EB; padding:6px;">${escapeHtml(c)}</td>`).join('') + '</tr>';
+      (g.rows || []).forEach((fullRow, rIdx) => {
+        const isExcluded = exclSet.has(rIdx);
+        tbl += `<tr class="${isExcluded ? 'rd-row-excluded' : ''}">`;
+        tbl += `<td style="text-align:center;"><input type="checkbox" ${isExcluded ? '' : 'checked'} onchange="toggleRdPreviewRow(${rIdx}, this.checked)" style="width:auto; margin:0;" /></td>`;
+        eff.activeColIndices.forEach((ci) => {
+          tbl += `<td>${escapeHtml(fullRow[ci] || '')}</td>`;
+        });
+        tbl += '</tr>';
       });
       tbl += '</tbody></table>';
-      document.getElementById('rdPrevTable').innerHTML = tbl;
-      document.getElementById('rdPreviewModal').classList.add('open');
+      tblWrap.innerHTML = tbl;
+    }
+
+    function toggleRdPreviewRow(rowIdx, included) {
+      const g = rdState.groups[rdState.previewIdx];
+      if (!g) return;
+      const exclSet = getRdExcludedSet(g.key);
+      if (included) exclSet.delete(rowIdx);
+      else exclSet.add(rowIdx);
+      renderRdPreviewModalContent();
+      renderRdGroupsTable();
+    }
+
+    function rdPreviewSelectAllRows(included) {
+      const g = rdState.groups[rdState.previewIdx];
+      if (!g) return;
+      const exclSet = getRdExcludedSet(g.key);
+      exclSet.clear();
+      if (!included) {
+        (g.rows || []).forEach((_, rIdx) => exclSet.add(rIdx));
+      }
+      renderRdPreviewModalContent();
+      renderRdGroupsTable();
     }
 
     function closeRdPreviewModal() {
       document.getElementById('rdPreviewModal').classList.remove('open');
+      rdState.previewIdx = -1;
     }
 
     function sendRdSelectedUi() {
@@ -3639,16 +3979,19 @@
         : '';
       if (!confirm(`${modeNote}Send ${selected.length} arrangement email(s) to the selected teachers?`)) return;
 
-      const bodyText = document.getElementById('rdBodyInput').value;
-      const items = selected.map((g) => ({
-        key: g.key,
-        emails: g.emails,
-        students: g.students,
-        headers: g.headers,
-        rows: g.rows,
-        subject: buildRdSubjectForGroup(g),
-        body: buildRdBodyForGroup(g)
-      }));
+      const items = selected.map((g) => {
+        const eff = computeRdEffectiveEmail(g);
+        return {
+          key: g.key,
+          emails: g.emails,
+          students: g.students,
+          includeTable: eff.includeTable,
+          headers: eff.headers,
+          rows: eff.rows,
+          subject: buildRdSubjectForGroup(g),
+          body: eff.body
+        };
+      });
 
       const btn = document.getElementById('rdSendBtn');
       btn.disabled = true; btn.textContent = 'Sending...';
@@ -3656,10 +3999,16 @@
       google.script.run
         .withSuccessHandler((res) => {
           btn.disabled = false; btn.textContent = 'Send Selected Reports';
-          (res.results || []).forEach((r) => {
-            rdState.sentMap[r.key] = r.status;
-            if (r.ok && !res.isTest) rdState.selectedKeys.delete(r.key);
-          });
+          if (res.isTest) {
+            (res.results || []).forEach((r) => {
+              if (r.ok) rdState.testSentMap[r.key] = r.status;
+            });
+          } else {
+            rdState.sentMap = res.sentLog || rdState.sentMap;
+            (res.results || []).forEach((r) => {
+              if (r.ok) rdState.selectedKeys.delete(r.key);
+            });
+          }
           renderRdGroupsTable();
           showToast(`${res.isTest ? '[TEST MODE] ' : ''}Done! Sent: ${res.sentCount}, Skipped: ${res.skippedCount}.`);
         })

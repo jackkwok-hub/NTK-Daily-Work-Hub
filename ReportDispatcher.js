@@ -8,8 +8,17 @@
  * Detects Original Teacher via course code (KL-2627-...) in Lesson Remarks.
  */
 
+const RD_ALL_COLUMNS = [
+  'Student ID', 'Student Name', 'Date', 'System', 'Subject',
+  'Level', 'Type', 'Bill Name', 'Session', 'Start Time',
+  'End Time', 'Teacher', 'School', 'Student Grade', 'Handled By',
+  'Course Code', 'Original Teacher'
+];
+
 const RD_DEFAULT_CONFIG = {
   ccList: 'jack.kwok@ntk.edu.hk, cynthia.lau@ntk.edu.hk, kyle.long@ntk.edu.hk, ofee.luo@ntk.edu.hk',
+  includeTable: true,
+  selectedColumns: RD_ALL_COLUMNS.slice(),
   templates: {
     co_plw: {
       subject: 'Course to PL arrangement for',
@@ -70,6 +79,10 @@ function getReportDispatcherConfig() {
     try {
       const parsed = JSON.parse(raw);
       if (parsed.ccList !== undefined) cfg.ccList = parsed.ccList;
+      if (parsed.includeTable !== undefined) cfg.includeTable = Boolean(parsed.includeTable);
+      if (Array.isArray(parsed.selectedColumns) && parsed.selectedColumns.length > 0) {
+        cfg.selectedColumns = parsed.selectedColumns;
+      }
       if (parsed.templates) {
         Object.keys(cfg.templates).forEach((k) => {
           if (parsed.templates[k]) {
@@ -80,9 +93,24 @@ function getReportDispatcherConfig() {
     } catch (e) {}
   }
 
+  let sentLog = {};
+  const rawSent = props.getProperty('RD_SENT_LOG');
+  if (rawSent) {
+    try { sentLog = JSON.parse(rawSent); } catch (e) {}
+  }
+
+  let materialsLog = {};
+  const rawMat = props.getProperty('RD_MATERIALS_SENT_LOG');
+  if (rawMat) {
+    try { materialsLog = JSON.parse(rawMat); } catch (e) {}
+  }
+
   return {
     ok: true,
     config: cfg,
+    allColumns: RD_ALL_COLUMNS,
+    sentLog: sentLog,
+    materialsLog: materialsLog,
     studentBaseUrl: props.getProperty('STUDENT_BASE_URL') || '',
     studentBaseId: props.getProperty('STUDENT_BASE_ID') || ''
   };
@@ -92,10 +120,44 @@ function saveReportDispatcherConfig(payload) {
   const props = PropertiesService.getUserProperties();
   const nextCfg = {
     ccList: String(payload.ccList || '').trim(),
+    includeTable: payload.includeTable !== undefined ? Boolean(payload.includeTable) : true,
+    selectedColumns: Array.isArray(payload.selectedColumns) && payload.selectedColumns.length > 0
+      ? payload.selectedColumns
+      : RD_ALL_COLUMNS.slice(),
     templates: payload.templates || RD_DEFAULT_CONFIG.templates
   };
   props.setProperty('RD_DISPATCHER_CONFIG', JSON.stringify(nextCfg));
-  return { ok: true, message: 'Report Dispatcher templates & CC saved.' };
+  return { ok: true, message: 'Report Dispatcher templates, table columns & CC saved.' };
+}
+
+function toggleRdMaterialsSent(groupKey, isSent) {
+  const key = String(groupKey || '').trim();
+  if (!key) throw new Error('Missing group key.');
+  const props = PropertiesService.getUserProperties();
+  let materialsLog = {};
+  const raw = props.getProperty('RD_MATERIALS_SENT_LOG');
+  if (raw) {
+    try { materialsLog = JSON.parse(raw); } catch (e) {}
+  }
+  const tz = Session.getScriptTimeZone() || 'Asia/Hong_Kong';
+  const timestamp = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
+  if (isSent) {
+    materialsLog[key] = 'Materials Sent: ' + timestamp;
+  } else {
+    delete materialsLog[key];
+  }
+  props.setProperty('RD_MATERIALS_SENT_LOG', JSON.stringify(materialsLog));
+  return {
+    ok: true,
+    key: key,
+    status: materialsLog[key] || '',
+    materialsLog: materialsLog
+  };
+}
+
+function parseRdSessionNum_(val) {
+  const m = String(val || '').trim().match(/\d+/);
+  return m ? parseInt(m[0], 10) : null;
 }
 
 function resolveTeacherEmail_(teacherFullName, teachersList) {
@@ -148,6 +210,10 @@ function scanReportDispatcherGroups(payload) {
   const scenario = String(payload.scenario || 'co_plw').trim().toLowerCase();
   const groupingType = String(payload.groupingType || 'student_and_bill').trim().toLowerCase();
   const billSearch = String(payload.billSearch || '').trim().toLowerCase();
+  const sessionMin = (payload.sessionMin !== '' && payload.sessionMin !== null && payload.sessionMin !== undefined) ? parseInt(payload.sessionMin, 10) : null;
+  const sessionMax = (payload.sessionMax !== '' && payload.sessionMax !== null && payload.sessionMax !== undefined) ? parseInt(payload.sessionMax, 10) : null;
+  const teacherCountMin = (payload.teacherCountMin !== '' && payload.teacherCountMin !== null && payload.teacherCountMin !== undefined) ? parseInt(payload.teacherCountMin, 10) : null;
+  const teacherCountMax = (payload.teacherCountMax !== '' && payload.teacherCountMax !== null && payload.teacherCountMax !== undefined) ? parseInt(payload.teacherCountMax, 10) : null;
 
   if (!monthTab) throw new Error('Please select a YYYY-MM month tab.');
 
@@ -243,6 +309,14 @@ function scanReportDispatcherGroups(payload) {
 
     const typeStr = colIdx['Type'] > -1 ? String(r[colIdx['Type']] || '').trim() : '';
     const tName = colIdx['Teacher'] > -1 ? String(r[colIdx['Teacher']] || '').trim() : '';
+    const sessNum = colIdx['Session'] > -1 ? parseRdSessionNum_(r[colIdx['Session']]) : null;
+    if (sessionMin !== null && !isNaN(sessionMin)) {
+      if (sessNum === null || sessNum < sessionMin) continue;
+    }
+    if (sessionMax !== null && !isNaN(sessionMax)) {
+      if (sessNum === null || sessNum > sessionMax) continue;
+    }
+
     const origTeacher = courseCode ? (originalTeacherByCode[courseCode] || '') : '';
     const isCoPlw = /co[\s-]*pl/i.test(typeStr);
 
@@ -263,6 +337,7 @@ function scanReportDispatcherGroups(payload) {
         billName: bName,
         rows: [],
         teachersSet: {},
+        teacherCounts: {},
         emailsSet: {},
         studentsSet: {},
         courseCodesSet: {},
@@ -295,6 +370,7 @@ function scanReportDispatcherGroups(payload) {
 
     if (tName) {
       groupsMap[key].teachersSet[tName] = true;
+      groupsMap[key].teacherCounts[tName] = (groupsMap[key].teacherCounts[tName] || 0) + 1;
       const email = resolveTeacherEmail_(tName, teachersList);
       if (email) {
         groupsMap[key].emailsSet[email] = true;
@@ -325,6 +401,15 @@ function scanReportDispatcherGroups(payload) {
     if (scenario === 'multi_teacher' && !isMultiTeacher) return;
     if (scenario === 'both' && !(g.hasCoPlw && isMultiTeacher)) return;
 
+    // Optional Teacher Lesson-Count Range filter (e.g. teacher has 1-3 lessons in this group)
+    const hasMinTc = teacherCountMin !== null && !isNaN(teacherCountMin);
+    const hasMaxTc = teacherCountMax !== null && !isNaN(teacherCountMax);
+    if (hasMinTc || hasMaxTc) {
+      const counts = Object.keys(g.teacherCounts).map((t) => g.teacherCounts[t]);
+      const matchesCount = counts.some((c) => (!hasMinTc || c >= teacherCountMin) && (!hasMaxTc || c <= teacherCountMax));
+      if (!matchesCount) return;
+    }
+
     groups.push({
       key: g.key,
       studentId: g.studentId,
@@ -332,6 +417,7 @@ function scanReportDispatcherGroups(payload) {
       billName: g.billName,
       students: students,
       teachers: teachers,
+      teacherCounts: g.teacherCounts,
       emails: emails,
       courseCodes: courseCodes,
       subNotes: subNotes,
@@ -387,6 +473,13 @@ function sendReportDispatcherEmails(payload) {
   const timestamp = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
   const isTestMode = getTestMode_();
 
+  const props = PropertiesService.getUserProperties();
+  let sentLog = {};
+  const rawSent = props.getProperty('RD_SENT_LOG');
+  if (rawSent) {
+    try { sentLog = JSON.parse(rawSent); } catch (e) {}
+  }
+
   let sentCount = 0;
   let skippedCount = 0;
   const results = [];
@@ -399,7 +492,9 @@ function sendReportDispatcherEmails(payload) {
       return;
     }
 
-    const tableHtml = buildRdHtmlTable_(item.headers || [], item.rows || []);
+    const includeTable = item.includeTable !== false;
+    const hasTableData = Array.isArray(item.headers) && item.headers.length > 0 && Array.isArray(item.rows) && item.rows.length > 0;
+    const tableHtml = (includeTable && hasTableData) ? buildRdHtmlTable_(item.headers, item.rows) : '';
     const bodyHtml = escapeHtmlServer_(item.body || '').replace(/\n/g, '<br>');
     const contextStr = escapeHtmlServer_((item.students || []).join(', '));
 
@@ -419,6 +514,9 @@ function sendReportDispatcherEmails(payload) {
     try {
       const sendRes = sendHubEmail_(mailOptions);
       const statusText = sendRes.isTest ? ('Test Sent: ' + timestamp) : ('Sent: ' + timestamp);
+      if (!sendRes.isTest) {
+        sentLog[item.key] = statusText;
+      }
       sentCount++;
       results.push({ key: item.key, ok: true, status: statusText, isTest: sendRes.isTest });
     } catch (err) {
@@ -427,11 +525,16 @@ function sendReportDispatcherEmails(payload) {
     }
   });
 
+  if (!isTestMode) {
+    props.setProperty('RD_SENT_LOG', JSON.stringify(sentLog));
+  }
+
   return {
     ok: true,
     isTest: isTestMode,
     sentCount: sentCount,
     skippedCount: skippedCount,
-    results: results
+    results: results,
+    sentLog: sentLog
   };
 }
