@@ -918,20 +918,41 @@
       position: absolute;
       top: calc(100% + 3px);
       left: 0;
-      right: 0;
-      z-index: 60;
+      right: auto;
+      z-index: 9999;
       background: #fff;
       border: 1px solid #D1D5DB;
       border-radius: 8px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.14);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.16);
       padding: 7px;
       min-width: 210px;
+      max-width: 270px;
     }
+    .exp-ms.exp-ms-right .exp-ms-menu { left: auto; right: 0; }
+    .exp-ms.exp-ms-full .exp-ms-menu { left: 0; right: 0; width: 100%; min-width: 0; max-width: 100%; }
     .exp-ms-menu.open { display: block; }
     .exp-ms-list { max-height: 185px; overflow-y: auto; margin-top: 5px; display: flex; flex-direction: column; gap: 2px; }
-    .exp-ms-opt { display: flex; align-items: center; gap: 6px; padding: 4px 5px; border-radius: 5px; font-size: 12px; cursor: pointer; }
-    .exp-ms-opt:hover { background: #F3F4F6; }
-    .exp-ms-opt input { width: auto; margin: 0; }
+    .exp-left-pane .exp-ms-opt {
+      display: flex !important;
+      align-items: center;
+      justify-content: flex-start !important;
+      flex-wrap: nowrap !important;
+      gap: 8px;
+      padding: 4px 6px;
+      margin-bottom: 0 !important;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 500;
+      text-align: left;
+      color: #18181B;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .exp-left-pane .exp-ms-opt:hover { background: #F3F4F6; }
+    .exp-left-pane .exp-ms-opt input { width: auto; margin: 0; flex-shrink: 0; }
+    .exp-left-pane .exp-ms-opt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .exp-active-bar {
       display: none;
       align-items: center;
@@ -965,7 +986,7 @@
       <div class="brand-text">
         <div class="brand-title">Daily Work Hub</div>
         <div class="brand-sub">NTK Academic Group</div>
-        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.38</div>
+        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.39</div>
       </div>
     </div>
     <nav class="nav" id="sidebarNav">
@@ -2342,18 +2363,18 @@
             </div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
               <div class="field"><label>System</label><div class="exp-ms" id="expMs_sys"></div></div>
-              <div class="field"><label>Level</label><div class="exp-ms" id="expMs_lvl"></div></div>
+              <div class="field"><label>Level</label><div class="exp-ms exp-ms-right" id="expMs_lvl"></div></div>
             </div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
               <div class="field"><label>Subject</label><div class="exp-ms" id="expMs_sub"></div></div>
-              <div class="field"><label>Type</label><div class="exp-ms" id="expMs_tp"></div></div>
+              <div class="field"><label>Type</label><div class="exp-ms exp-ms-right" id="expMs_tp"></div></div>
             </div>
-            <div class="field"><label>School</label><div class="exp-ms" id="expMs_sch"></div></div>
+            <div class="field"><label>School</label><div class="exp-ms exp-ms-full" id="expMs_sch"></div></div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
               <div class="field"><label>Grade</label><div class="exp-ms" id="expMs_grd"></div></div>
-              <div class="field"><label>Handled By</label><div class="exp-ms" id="expMs_hb"></div></div>
+              <div class="field"><label>Handled By</label><div class="exp-ms exp-ms-right" id="expMs_hb"></div></div>
             </div>
-            <div class="field" style="margin-bottom:0;"><label>Teacher</label><div class="exp-ms" id="expMs_tc"></div></div>
+            <div class="field" style="margin-bottom:0;"><label>Teacher</label><div class="exp-ms exp-ms-full" id="expMs_tc"></div></div>
           </div>
 
           <details style="margin-bottom:4px;">
@@ -8307,23 +8328,26 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       document.getElementById('expChartLabel').textContent = grpLabels[grpField] || grpField;
 
       const allStuSet = new Set();
-      let grandPaid = 0, grandCourses = 0;
+      const allCourseSet = new Set();
+      let grandPaid = 0;
       const gMap = {};
 
       recs.forEach((r) => {
         const sKey = (r.sid || r.sn || '').toLowerCase();
+        const cKey = r.ck || (r.m + '|' + sKey + '|' + (r.bn || '').toLowerCase());
         if (sKey) allStuSet.add(sKey);
+        if (cKey) allCourseSet.add(cKey);
         grandPaid += r.paid;
-        grandCourses += 1;
 
         const gName = grpField === 'brd' ? (r.brd === 'Yes' ? 'Boarding' : 'Day Student') : (r[grpField] || '(Unknown)');
-        if (!gMap[gName]) gMap[gName] = { group: gName, stuSet: new Set(), courses: 0, paid: 0 };
+        if (!gMap[gName]) gMap[gName] = { group: gName, stuSet: new Set(), courseSet: new Set(), paid: 0 };
         if (sKey) gMap[gName].stuSet.add(sKey);
-        gMap[gName].courses += 1;
+        if (cKey) gMap[gName].courseSet.add(cKey);
         gMap[gName].paid += r.paid;
       });
 
       const uStu = allStuSet.size;
+      const grandCourses = allCourseSet.size;
       document.getElementById('expKpiStu').textContent = uStu.toLocaleString('en-US');
       document.getElementById('expKpiCourses').textContent = grandCourses.toLocaleString('en-US');
       document.getElementById('expKpiPaid').textContent = expFmtMoney(grandPaid);
@@ -8333,10 +8357,11 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       let rows = Object.keys(gMap).map((k) => {
         const g = gMap[k];
         const students = g.stuSet.size;
+        const courses = g.courseSet.size;
         return {
           group: g.group,
           students: students,
-          courses: g.courses,
+          courses: courses,
           paid: g.paid,
           pct: grandPaid > 0 ? (g.paid / grandPaid) * 100 : 0,
           avg: students > 0 ? g.paid / students : 0

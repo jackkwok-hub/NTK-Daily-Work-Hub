@@ -4,10 +4,12 @@
  * and dynamic spending/sales breakdowns directly on KLN Student Base.
  *
  * Spending Accuracy:
- *   KLN Student Base stores one row per lesson session, repeating bill-level
- *   Paid & Outstanding amounts across sessions of the same bill.
- *   We deduplicate Paid & Outstanding once per (Month + Student ID + Bill Name)
- *   so multi-session bills are NEVER double-counted.
+ *   In KLN Student Base, every row in a YYYY-MM tab is a single lesson carrying
+ *   that lesson's own Paid amount. We SUM Paid across EVERY lesson row and
+ *   aggregate per (Month, Student ID, Bill Name, Teacher, System, Subject, Level,
+ *   Type, School, Grade, Boarding, Reward Name, Handled By) so payloads stay
+ *   compact while totals match raw SUM(Paid) to the exact dollar and every
+ *   teacher's revenue is attributed individually.
  */
 
 const DEFAULT_EXPLORER_SB_ID = '140OLf100WWx6FwapY0V64RnECkipn3gbhLjDBraG9kA';
@@ -148,8 +150,8 @@ function loadExplorerMonthData(monthsList) {
 
     const getVal = (row, col) => (col > -1 && row[col] !== undefined ? String(row[col]).trim() : '');
 
-    // Deduplicate at (Month + Student ID + Bill Name) level
-    const billMap = {};
+    // Aggregate by lesson rows per individual tuple (SUM Paid across EVERY lesson row)
+    const tupleMap = {};
 
     for (let i = 1; i < raw.length; i++) {
       const r = raw[i];
@@ -158,83 +160,68 @@ function loadExplorerMonthData(monthsList) {
       if (!sId && !sName) continue;
 
       const billName = getVal(r, idx.billName);
-      const subject = getVal(r, idx.subject);
-      const type = getVal(r, idx.type);
+      const sysVal = getVal(r, idx.system) || 'Other';
+      const subject = getVal(r, idx.subject) || 'Other';
+      const lvlVal = getVal(r, idx.level);
+      const type = getVal(r, idx.type) || 'Other';
       const remarks = getVal(r, idx.lessonRemarks);
-      const teacher = getVal(r, idx.teacher);
+      const teacher = getVal(r, idx.teacher) || '(Unassigned)';
+      const school = getVal(r, idx.school) || '(Unknown)';
+      const grade = getVal(r, idx.grade) || '(Unknown)';
+      const boarding = normalizeExplorerBoarding_(getVal(r, idx.boarding));
+      const reward = getVal(r, idx.rewardName) || 'None';
+      const handledBy = getVal(r, idx.handledBy) || '(Unassigned)';
 
       const stuKey = (sId || sName).toLowerCase();
-      const billKey = billName
-        ? (monthTab + '|' + stuKey + '|' + billName.toLowerCase())
-        : (monthTab + '|' + stuKey + '|' + subject.toLowerCase() + '|' + type.toLowerCase() + '|' + remarks.toLowerCase().slice(0, 40));
+      const displayBill = billName || (subject ? (subject + (type ? ' (' + type + ')' : '')) : '(Unnamed Bill)');
+      const courseKey = monthTab + '|' + stuKey + '|' + displayBill.toLowerCase();
+
+      const tupleKey = [
+        monthTab, stuKey, displayBill.toLowerCase(), teacher.toLowerCase(),
+        sysVal.toLowerCase(), subject.toLowerCase(), lvlVal.toLowerCase(),
+        type.toLowerCase(), school.toLowerCase(), grade.toLowerCase(),
+        boarding, reward.toLowerCase(), handledBy.toLowerCase()
+      ].join('|');
 
       const paidNum = parseExplorerMoney_(getVal(r, idx.paid));
-      const osNum = parseExplorerMoney_(getVal(r, idx.outstanding));
 
-      if (!billMap[billKey]) {
-        billMap[billKey] = {
+      if (!tupleMap[tupleKey]) {
+        tupleMap[tupleKey] = {
           m: monthTab,
+          ck: courseKey,
           sid: sId,
           sn: sName,
           fid: getVal(r, idx.familyId),
-          rw: getVal(r, idx.rewardName) || 'None',
-          sys: getVal(r, idx.system) || 'Other',
-          sub: subject || 'Other',
-          lvl: getVal(r, idx.level),
-          tp: type || 'Other',
-          bn: billName || (subject ? (subject + (type ? ' (' + type + ')' : '')) : '(Unnamed Bill)'),
-          teachersSet: {},
+          rw: reward,
+          sys: sysVal,
+          sub: subject,
+          lvl: lvlVal,
+          tp: type,
+          bn: displayBill,
+          tc: teacher,
+          tcs: [teacher],
           rem: remarks,
           paid: paidNum,
-          os: osNum,
-          sch: getVal(r, idx.school) || '(Unknown)',
-          brd: normalizeExplorerBoarding_(getVal(r, idx.boarding)),
-          grd: getVal(r, idx.grade) || '(Unknown)',
-          hb: getVal(r, idx.handledBy) || '(Unassigned)',
+          sch: school,
+          brd: boarding,
+          grd: grade,
+          hb: handledBy,
           sib: getVal(r, idx.sibling),
           regYm: extractExplorerYm_(getVal(r, idx.regDate)),
           fdYm: extractExplorerYm_(getVal(r, idx.firstDate)),
-          sess: 0
+          sess: 1
         };
       } else {
-        // Keep highest non-zero bill-level Paid/OS (never sum across repeated session rows)
-        if (paidNum > billMap[billKey].paid) billMap[billKey].paid = paidNum;
-        if (osNum > billMap[billKey].os) billMap[billKey].os = osNum;
-        if (!billMap[billKey].rem && remarks) billMap[billKey].rem = remarks;
+        tupleMap[tupleKey].paid += paidNum;
+        tupleMap[tupleKey].sess += 1;
+        if (!tupleMap[tupleKey].rem && remarks) tupleMap[tupleKey].rem = remarks;
       }
-
-      if (teacher) billMap[billKey].teachersSet[teacher] = true;
-      billMap[billKey].sess += 1;
     }
 
-    Object.keys(billMap).forEach((k) => {
-      const b = billMap[k];
-      const tList = Object.keys(b.teachersSet).sort();
-      allRecords.push({
-        m: b.m,
-        sid: b.sid,
-        sn: b.sn,
-        fid: b.fid,
-        rw: b.rw,
-        sys: b.sys,
-        sub: b.sub,
-        lvl: b.lvl,
-        tp: b.tp,
-        bn: b.bn,
-        tc: tList.join(', ') || '(Unassigned)',
-        tcs: tList,
-        rem: b.rem,
-        paid: Math.round(b.paid * 100) / 100,
-        os: Math.round(b.os * 100) / 100,
-        sch: b.sch,
-        brd: b.brd,
-        grd: b.grd,
-        hb: b.hb,
-        sib: b.sib,
-        regYm: b.regYm,
-        fdYm: b.fdYm,
-        sess: b.sess
-      });
+    Object.keys(tupleMap).forEach((k) => {
+      const b = tupleMap[k];
+      b.paid = Math.round(b.paid * 100) / 100;
+      allRecords.push(b);
     });
 
     loadedMonths.push(monthTab);
