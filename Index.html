@@ -572,10 +572,10 @@
     #ms-a4-preview .answer-lines { width: 100%; margin-top: 6px; margin-bottom: 6px; }
     #ms-a4-preview .answer-line-row { width: 100%; height: 26px; border-bottom: 1px solid #9ca3af; box-sizing: border-box; }
     #ms-a4-preview .answer-box { width: 100%; margin-top: 8px; margin-bottom: 8px; border: 1px solid #6b7280; background: #fff; }
-    #ms-a4-preview .exam-table-wrap { margin: 10px 0 12px 0; break-inside: avoid; page-break-inside: avoid; }
+    #ms-a4-preview .exam-table-wrap { margin: 10px 0 12px 0; padding-right: 1px; overflow: visible; break-inside: avoid; page-break-inside: avoid; }
     #ms-a4-preview .exam-table-caption { font-family: Arial, sans-serif; font-size: 8.5pt; font-weight: 700; margin-bottom: 4px; color: #111827; }
-    #ms-a4-preview .exam-table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
-    #ms-a4-preview .exam-table th, #ms-a4-preview .exam-table td { border: 1px solid #374151; padding: 5px 8px; text-align: left; }
+    #ms-a4-preview .exam-table { width: calc(100% - 1px); max-width: 100%; box-sizing: border-box; border-collapse: collapse; border: 1px solid #111827; font-size: 9.5pt; }
+    #ms-a4-preview .exam-table th, #ms-a4-preview .exam-table td { border: 1px solid #111827; padding: 5px 8px; text-align: left; }
     #ms-a4-preview .exam-table th { background: #f3f4f6; font-family: Arial, sans-serif; font-size: 8.5pt; font-weight: 700; color: #000; }
     #ms-a4-preview .ms-section-divider { margin-top: 22px; padding-top: 12px; border-top: 2px dashed #6b7280; }
     #ms-a4-preview .ms-card { border: 1px solid #d1d5db; border-left: 3px solid #000; background: #f9fafb; padding: 8px 11px; margin-bottom: 10px; break-inside: avoid; page-break-inside: avoid; }
@@ -836,7 +836,7 @@
       <div class="brand-text">
         <div class="brand-title">Daily Work Hub</div>
         <div class="brand-sub">NTK Academic Group</div>
-        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.31</div>
+        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.32</div>
       </div>
     </div>
     <nav class="nav" id="sidebarNav">
@@ -6323,6 +6323,33 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
     }
 
     /* ==================== PDFMAKE VECTOR PDF GENERATOR ==================== */
+    function msEnsurePdfMakeFonts() {
+      if (typeof window === 'undefined' || !window.pdfMake) return;
+      if (window.pdfMake._ntkFontsReady) return;
+      window.pdfMake.fonts = {
+        Roboto: {
+          normal: 'Roboto-Regular.ttf',
+          bold: 'Roboto-Medium.ttf',
+          italics: 'Roboto-Italic.ttf',
+          bolditalics: 'Roboto-MediumItalic.ttf'
+        },
+        NotoSerif: {
+          normal: 'https://cdn.jsdelivr.net/gh/googlefonts/noto-fonts@main/hinted/ttf/NotoSerif/NotoSerif-Regular.ttf',
+          bold: 'https://cdn.jsdelivr.net/gh/googlefonts/noto-fonts@main/hinted/ttf/NotoSerif/NotoSerif-Bold.ttf',
+          italics: 'https://cdn.jsdelivr.net/gh/googlefonts/noto-fonts@main/hinted/ttf/NotoSerif/NotoSerif-Italic.ttf',
+          bolditalics: 'https://cdn.jsdelivr.net/gh/googlefonts/noto-fonts@main/hinted/ttf/NotoSerif/NotoSerif-BoldItalic.ttf'
+        }
+      };
+      window.pdfMake._ntkFontsReady = true;
+    }
+
+    function msNormalizePdfArrows(str) {
+      return String(str || '')
+        .replace(/[\u27F6\u279E\u21D2]/g, '→')
+        .replace(/[\u27F5\u21D0]/g, '←')
+        .replace(/[\u27F7\u21CC\u21C4\u21D4]/g, '↔');
+    }
+
     function msReadBracedAt(str, openBraceIdx) {
       if (str[openBraceIdx] !== '{') return null;
       let depth = 1;
@@ -6341,7 +6368,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
     }
 
     function msConvertChemToPdfSpans(chemStr) {
-      let s = String(chemStr || '')
+      let s = msNormalizePdfArrows(String(chemStr || ''))
         // Arrow with optional label: ->[heat], <=>[cat.]
         .replace(/<=>\[([^\]]+)\]/g, ' ↔ ($1) ')
         .replace(/<->\[([^\]]+)\]/g, ' ↔ ($1) ')
@@ -6443,7 +6470,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
     }
 
     function msConvertMathToPdfSpans(mathStr) {
-      let s = String(mathStr || '');
+      let s = msNormalizePdfArrows(String(mathStr || ''));
       const spans = [];
       let i = 0;
 
@@ -6557,7 +6584,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
     }
 
     function msInlineLatexToPdfText(rawStr) {
-      let s = String(rawStr || '')
+      let s = msNormalizePdfArrows(String(rawStr || ''))
         .replace(/\\begin\{center\}|\\end\{center\}|\\begin\{quote\}|\\end\{quote\}/g, '\n')
         .replace(/\\begin\{itemize\}|\\end\{itemize\}/g, '\n')
         .replace(/\\item\s+/g, '• ')
@@ -6656,32 +6683,37 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
     }
 
     /**
-     * Converts a text block that may contain standalone display equations ($$...$$ or \[...\])
-     * into an array of pdfmake nodes, centering display equations with clean vertical spacing.
+     * Converts a text block that may contain nested \begin{table}...\end{table}
+     * and standalone display equations ($$...$$ or \[...\]) into pdfmake nodes.
      */
     function msLatexBlockToPdfNodes(rawStr, styleOpts) {
-      const opts = styleOpts || { fontSize: 10, lineHeight: 1.35 };
+      const opts = styleOpts || { fontSize: 10.5, lineHeight: 1.38 };
       const s = String(rawStr || '').trim();
       if (!s) return [];
-      const dispRe = /\$\$([\s\S]*?)\$\$|\\\[([\s\S]*?)\\\]/g;
+      const blockRe = /\\begin\{table\}([\s\S]*?)\\end\{table\}|\$\$([\s\S]*?)\$\$|\\\[([\s\S]*?)\\\]/g;
       const nodes = [];
       let lastIdx = 0;
       let m;
-      while ((m = dispRe.exec(s)) !== null) {
+      while ((m = blockRe.exec(s)) !== null) {
         const before = s.slice(lastIdx, m.index).trim();
         if (before) {
           nodes.push(Object.assign({ text: msInlineLatexToPdfText(before) }, opts));
         }
-        const eqInner = (m[1] !== undefined ? m[1] : m[2]).trim();
-        if (eqInner) {
-          nodes.push({
-            text: msConvertMathToPdfSpans(eqInner),
-            fontSize: opts.fontSize || 10,
-            alignment: 'center',
-            margin: [0, 4, 0, 4]
-          });
+        if (m[1] !== undefined) {
+          const ex = msExtractOptionalBraceArg(m[1].trim());
+          nodes.push(msBuildPdfPipeTable(ex.rest, ex.title));
+        } else {
+          const eqInner = (m[2] !== undefined ? m[2] : m[3]).trim();
+          if (eqInner) {
+            nodes.push({
+              text: msConvertMathToPdfSpans(eqInner),
+              fontSize: opts.fontSize || 10.5,
+              alignment: 'center',
+              margin: [0, 5, 0, 5]
+            });
+          }
         }
-        lastIdx = dispRe.lastIndex;
+        lastIdx = blockRe.lastIndex;
       }
       const after = s.slice(lastIdx).trim();
       if (after) {
@@ -6713,48 +6745,62 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
     function msBuildPdfPipeTable(raw, caption) {
       const lines = String(raw || '').split('\n').map((l) => l.trim()).filter((l) => l && l.includes('|'));
       if (lines.length === 0) return { text: msInlineLatexToPdfText(raw), margin: [0, 4, 0, 6] };
-      const rows = lines
-        .filter((l) => !/^\|?[\s:-]+\|[\s|:-]*$/.test(l))
-        .map((l) => l.replace(/^\||\|$/g, '').split('|').map((c) => c.trim()));
+
+      const alignments = [];
+      const rows = [];
+      lines.forEach((l) => {
+        if (/^\|?[\s:-]+\|[\s|:-]*$/.test(l)) {
+          l.replace(/^\||\|$/g, '').split('|').forEach((seg) => {
+            const t = seg.trim();
+            if (t.startsWith(':') && t.endsWith(':')) alignments.push('center');
+            else if (t.endsWith(':')) alignments.push('right');
+            else alignments.push('left');
+          });
+          return;
+        }
+        rows.push(l.replace(/^\||\|$/g, '').split('|').map((c) => c.trim()));
+      });
       if (rows.length === 0) return { text: '' };
 
       const colCount = rows[0].length;
-      const widths = Array(colCount).fill('*');
+      const widths = colCount === 2 ? ['*', 'auto'] : Array(colCount).fill('*');
       const body = rows.map((r, rIdx) => {
         const padded = r.slice(0, colCount);
         while (padded.length < colCount) padded.push('');
-        return padded.map((cell) => ({
+        return padded.map((cell, cIdx) => ({
           text: msInlineLatexToPdfText(cell),
+          font: rIdx === 0 ? 'Roboto' : 'NotoSerif',
           bold: rIdx === 0,
           fillColor: rIdx === 0 ? '#F3F4F6' : null,
-          fontSize: rIdx === 0 ? 8.5 : 9,
-          margin: [3, 3, 3, 3]
+          fontSize: rIdx === 0 ? 8.8 : 9.5,
+          alignment: alignments[cIdx] || 'left',
+          margin: [5, 4, 5, 4]
         }));
       });
 
       const stack = [];
       if (caption) {
-        stack.push({ text: msInlineLatexToPdfText(caption), bold: true, fontSize: 8.5, margin: [0, 0, 0, 4] });
+        stack.push({ text: msInlineLatexToPdfText(caption), font: 'Roboto', bold: true, fontSize: 9, color: '#111827', margin: [0, 0, 0, 4] });
       }
       stack.push({
         table: { headerRows: 1, dontBreakRows: true, widths: widths, body: body },
         layout: {
-          hLineWidth: () => 0.6,
-          vLineWidth: () => 0.6,
-          hLineColor: () => '#374151',
-          vLineColor: () => '#374151'
+          hLineWidth: () => 0.8,
+          vLineWidth: () => 0.8,
+          hLineColor: () => '#111827',
+          vLineColor: () => '#111827'
         }
       });
-      return { stack: stack, unbreakable: true, margin: [0, 6, 0, 10] };
+      return { stack: stack, unbreakable: true, margin: [0, 8, 0, 10] };
     }
 
     function msBuildPdfHeaderBlock(isMarkScheme) {
       const modeBadgeMap = { worksheet: 'EXAM WORKSHEET', notes: 'STUDY NOTES', combined: 'NOTES & PRACTICE' };
       const badgeText = isMarkScheme ? 'MARK SCHEME — CONFIDENTIAL' : (modeBadgeMap[msState.mode] || 'ASSESSMENT');
       const rightMeta = [];
-      if (msState.syllabusCode) rightMeta.push({ text: msState.syllabusCode, fontSize: 8, color: '#374151', alignment: 'right' });
-      if (msState.studentName) rightMeta.push({ text: 'Student: ' + msState.studentName, fontSize: 8, bold: true, color: '#111827', alignment: 'right' });
-      if (msState.date) rightMeta.push({ text: msState.date, fontSize: 8, color: '#374151', alignment: 'right' });
+      if (msState.syllabusCode) rightMeta.push({ text: msState.syllabusCode, font: 'Roboto', fontSize: 8, color: '#374151', alignment: 'right' });
+      if (msState.studentName) rightMeta.push({ text: 'Student: ' + msState.studentName, font: 'Roboto', fontSize: 8, bold: true, color: '#111827', alignment: 'right' });
+      if (msState.date) rightMeta.push({ text: msState.date, font: 'Roboto', fontSize: 8, color: '#374151', alignment: 'right' });
 
       return {
         stack: [
@@ -6764,9 +6810,9 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
               {
                 width: '*',
                 stack: [
-                  { text: msGetSyllabusHeader(msState.level), fontSize: 7.5, bold: true, color: '#374151', characterSpacing: 0.6 },
-                  { text: `${(msState.subject || 'SUBJECT').toUpperCase()} ${(msState.level || '').toUpperCase()}`.trim(), fontSize: 14, bold: true, color: '#000000', margin: [0, 2, 0, 2] },
-                  { text: msState.topic || '', fontSize: 10, color: '#1F2937' }
+                  { text: msGetSyllabusHeader(msState.level), font: 'Roboto', fontSize: 7.5, bold: true, color: '#374151', characterSpacing: 0.6 },
+                  { text: `${(msState.subject || 'SUBJECT').toUpperCase()} ${(msState.level || '').toUpperCase()}`.trim(), font: 'Roboto', fontSize: 14, bold: true, color: '#000000', margin: [0, 2, 0, 2] },
+                  { text: msState.topic || '', font: 'NotoSerif', fontSize: 10.5, color: '#1F2937' }
                 ]
               },
               {
@@ -6776,6 +6822,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
                     table: {
                       body: [[{
                         text: badgeText,
+                        font: 'Roboto',
                         fontSize: 7.5,
                         bold: true,
                         color: isMarkScheme ? '#FFFFFF' : '#000000',
@@ -6807,14 +6854,14 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
           widths: ['*', '*', '*'],
           body: [
             [
-              { colSpan: 2, text: [{ text: 'STUDENT NAME:  ', bold: true, fontSize: 7.5, color: '#374151' }, { text: stuVal, bold: Boolean(msState.studentName), fontSize: 9.5 }], margin: [6, 5, 6, 5] },
+              { colSpan: 2, text: [{ text: 'STUDENT NAME:  ', font: 'Roboto', bold: true, fontSize: 7.5, color: '#374151' }, { text: stuVal, font: 'Roboto', bold: Boolean(msState.studentName), fontSize: 9.5 }], margin: [6, 5, 6, 5] },
               {},
-              { text: [{ text: 'DATE:  ', bold: true, fontSize: 7.5, color: '#374151' }, { text: dateVal, bold: Boolean(msState.date), fontSize: 9.5 }], margin: [6, 5, 6, 5] }
+              { text: [{ text: 'DATE:  ', font: 'Roboto', bold: true, fontSize: 7.5, color: '#374151' }, { text: dateVal, font: 'Roboto', bold: Boolean(msState.date), fontSize: 9.5 }], margin: [6, 5, 6, 5] }
             ],
             [
-              { text: [{ text: 'TIME ALLOWED:  ', bold: true, fontSize: 7.5, color: '#374151' }, { text: `${msState.duration || 30} Minutes`, bold: true, fontSize: 8.5 }], fillColor: '#F9FAFB', margin: [6, 5, 6, 5] },
-              { text: [{ text: 'TOTAL MARKS:  ', bold: true, fontSize: 7.5, color: '#374151' }, { text: `${totalMarks} Marks`, bold: true, fontSize: 8.5 }], fillColor: '#F9FAFB', margin: [6, 5, 6, 5] },
-              { text: [{ text: 'SCORE:  ', bold: true, fontSize: 7.5, color: '#374151' }, { text: `______ / ${totalMarks}`, bold: true, fontSize: 8.5 }], fillColor: '#F9FAFB', margin: [6, 5, 6, 5] }
+              { text: [{ text: 'TIME ALLOWED:  ', font: 'Roboto', bold: true, fontSize: 7.5, color: '#374151' }, { text: `${msState.duration || 30} Minutes`, font: 'Roboto', bold: true, fontSize: 8.5 }], fillColor: '#F9FAFB', margin: [6, 5, 6, 5] },
+              { text: [{ text: 'TOTAL MARKS:  ', font: 'Roboto', bold: true, fontSize: 7.5, color: '#374151' }, { text: `${totalMarks} Marks`, font: 'Roboto', bold: true, fontSize: 8.5 }], fillColor: '#F9FAFB', margin: [6, 5, 6, 5] },
+              { text: [{ text: 'SCORE:  ', font: 'Roboto', bold: true, fontSize: 7.5, color: '#374151' }, { text: `______ / ${totalMarks}`, font: 'Roboto', bold: true, fontSize: 8.5 }], fillColor: '#F9FAFB', margin: [6, 5, 6, 5] }
             ]
           ]
         },
@@ -6824,7 +6871,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
           hLineColor: (i, node) => (i === 0 || i === node.table.body.length) ? '#000000' : '#9CA3AF',
           vLineColor: (i, node) => (i === 0 || i === node.table.widths.length) ? '#000000' : '#D1D5DB'
         },
-        margin: [0, 0, 0, 14]
+        margin: [0, 0, 0, 16]
       };
     }
 
@@ -6879,12 +6926,12 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
             stack: [
               {
                 columns: [
-                  { text: secTitle, fontSize: 10, bold: true, color: '#000000', width: '*' },
-                  secMarks ? { text: `[${secMarks} ${Number(secMarks) === 1 ? 'Mark' : 'Marks'}]`, fontSize: 9, bold: true, color: '#111827', width: 'auto', alignment: 'right' } : { text: '', width: 0 }
+                  { text: secTitle, font: 'Roboto', fontSize: 10, bold: true, color: '#000000', width: '*' },
+                  secMarks ? { text: `[${secMarks} ${Number(secMarks) === 1 ? 'Mark' : 'Marks'}]`, font: 'Roboto', fontSize: 9, bold: true, color: '#111827', width: 'auto', alignment: 'right' } : { text: '', width: 0 }
                 ],
-                margin: [0, 12, 0, 3]
+                margin: [0, 14, 0, 3]
               },
-              { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 1.2, lineColor: '#000000' }], margin: [0, 0, 0, 8] }
+              { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 1.2, lineColor: '#000000' }], margin: [0, 0, 0, 10] }
             ]
           };
           continue;
@@ -6976,10 +7023,10 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
             choices.forEach((c, idx) => {
               choiceNodes.push({
                 columns: [
-                  { text: `${letters[idx] || idx + 1}.`, width: 18, bold: true, fontSize: 9.5 },
-                  { text: msInlineLatexToPdfText(c), width: '*', fontSize: 9.5, lineHeight: 1.3 }
+                  { text: `${letters[idx] || idx + 1}.`, font: 'Roboto', width: 18, bold: true, fontSize: 9.5 },
+                  { text: msInlineLatexToPdfText(c), width: '*', fontSize: 10.2, lineHeight: 1.38 }
                 ],
-                margin: [22, 3, 0, 2]
+                margin: [22, idx === 0 ? 7 : 0, 0, 5]
               });
             });
           } else {
@@ -6987,18 +7034,18 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
               const leftC = {
                 width: '*',
                 columns: [
-                  { text: `${letters[i]}.`, width: 18, bold: true, fontSize: 9.5 },
-                  { text: msInlineLatexToPdfText(choices[i]), width: '*', fontSize: 9.5 }
+                  { text: `${letters[i]}.`, font: 'Roboto', width: 18, bold: true, fontSize: 9.5 },
+                  { text: msInlineLatexToPdfText(choices[i]), width: '*', fontSize: 10.2, lineHeight: 1.38 }
                 ]
               };
               const rightC = choices[i + 1] !== undefined ? {
                 width: '*',
                 columns: [
-                  { text: `${letters[i + 1]}.`, width: 18, bold: true, fontSize: 9.5 },
-                  { text: msInlineLatexToPdfText(choices[i + 1]), width: '*', fontSize: 9.5 }
+                  { text: `${letters[i + 1]}.`, font: 'Roboto', width: 18, bold: true, fontSize: 9.5 },
+                  { text: msInlineLatexToPdfText(choices[i + 1]), width: '*', fontSize: 10.2, lineHeight: 1.38 }
                 ]
               } : { width: '*', text: '' };
-              choiceNodes.push({ columns: [leftC, rightC], columnGap: 14, margin: [22, 4, 0, 2] });
+              choiceNodes.push({ columns: [leftC, rightC], columnGap: 14, margin: [22, i === 0 ? 7 : 0, 0, 5] });
             }
           }
 
@@ -7006,16 +7053,16 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
             stack: [
               {
                 columns: [
-                  { text: `${qCounter}.`, width: 20, bold: true, fontSize: 10 },
-                  { stack: msLatexBlockToPdfNodes(stem, { fontSize: 10, lineHeight: 1.35 }), width: '*' },
-                  { text: `[${pts}]`, width: 28, bold: true, fontSize: 9, alignment: 'right' }
+                  { text: `${qCounter}.`, font: 'Roboto', width: 20, bold: true, fontSize: 10 },
+                  { stack: msLatexBlockToPdfNodes(stem, { fontSize: 10.5, lineHeight: 1.38 }), width: '*' },
+                  { text: `[${pts}]`, font: 'Roboto', width: 28, bold: true, fontSize: 9, alignment: 'right' }
                 ],
                 columnGap: 4
               },
               ...choiceNodes
             ],
             unbreakable: true,
-            margin: [0, 0, 0, 14]
+            margin: [0, 0, 0, 16]
           });
           if (msText) markSchemeItems.push({ label: `Q${qCounter}`, marks: pts, body: msText });
         } else if (env === 'question') {
@@ -7045,23 +7092,23 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
                 stack: [
                   {
                     columns: [
-                      { text: `(${letter})`, width: 22, bold: true, fontSize: 9.5 },
-                      { stack: [...msLatexBlockToPdfNodes(sp.cleaned, { fontSize: 10, lineHeight: 1.35 }), ...sp.spaceNodes], width: '*' },
-                      { text: `[${pMarks}]`, width: 28, bold: true, fontSize: 9, alignment: 'right' }
+                      { text: `(${letter})`, font: 'Roboto', width: 22, bold: true, fontSize: 9.5 },
+                      { stack: [...msLatexBlockToPdfNodes(sp.cleaned, { fontSize: 10.5, lineHeight: 1.38 }), ...sp.spaceNodes], width: '*' },
+                      { text: `[${pMarks}]`, font: 'Roboto', width: 28, bold: true, fontSize: 9, alignment: 'right' }
                     ],
                     columnGap: 4
                   }
                 ],
                 unbreakable: true,
-                margin: [18, 6, 0, 8]
+                margin: [18, 12, 0, 8]
               });
               if (pMs) markSchemeItems.push({ label: `Q${currentQ}(${letter})`, marks: pMarks, body: pMs });
             }
 
             const stemNode = {
               columns: [
-                { text: `${currentQ}.`, width: 20, bold: true, fontSize: 10 },
-                { stack: msLatexBlockToPdfNodes(stemRaw, { fontSize: 10, lineHeight: 1.35 }), width: '*' }
+                { text: `${currentQ}.`, font: 'Roboto', width: 20, bold: true, fontSize: 10 },
+                { stack: msLatexBlockToPdfNodes(stemRaw, { fontSize: 10.5, lineHeight: 1.38 }), width: '*' }
               ],
               columnGap: 4,
               margin: [0, 0, 0, 4]
@@ -7085,13 +7132,13 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
             const sp = extractSpaceBlocks(qBody, pts, 475);
             pushStudentBlock({
               columns: [
-                { text: `${currentQ}.`, width: 20, bold: true, fontSize: 10 },
-                { stack: [...msLatexBlockToPdfNodes(sp.cleaned, { fontSize: 10, lineHeight: 1.35 }), ...sp.spaceNodes], width: '*' },
-                { text: `[${pts}]`, width: 28, bold: true, fontSize: 9, alignment: 'right' }
+                { text: `${currentQ}.`, font: 'Roboto', width: 20, bold: true, fontSize: 10 },
+                { stack: [...msLatexBlockToPdfNodes(sp.cleaned, { fontSize: 10.5, lineHeight: 1.38 }), ...sp.spaceNodes], width: '*' },
+                { text: `[${pts}]`, font: 'Roboto', width: 28, bold: true, fontSize: 9, alignment: 'right' }
               ],
               columnGap: 4,
               unbreakable: true,
-              margin: [0, 0, 0, 14]
+              margin: [0, 0, 0, 16]
             });
             if (qMs) markSchemeItems.push({ label: `Q${currentQ}`, marks: pts, body: qMs });
           }
@@ -7177,7 +7224,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       return {
         pageSize: 'A4',
         pageMargins: [40, 38, 40, 52],
-        defaultStyle: { font: 'Roboto', fontSize: 10, color: '#111827' },
+        defaultStyle: { font: 'NotoSerif', fontSize: 10.5, lineHeight: 1.38, color: '#111827' },
         footer: function(currentPage, pageCount) {
           return {
             margin: [40, 8, 40, 0],
@@ -7185,8 +7232,8 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
               { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.6, lineColor: '#9CA3AF' }], margin: [0, 0, 0, 5] },
               {
                 columns: [
-                  { text: footerLeft, fontSize: 8, color: '#4B5563', width: '*' },
-                  { text: `Page ${currentPage} of ${pageCount}`, fontSize: 8, color: '#4B5563', width: 'auto', alignment: 'right' }
+                  { text: footerLeft, font: 'Roboto', fontSize: 8, color: '#4B5563', width: '*' },
+                  { text: `Page ${currentPage} of ${pageCount}`, font: 'Roboto', fontSize: 8, color: '#4B5563', width: 'auto', alignment: 'right' }
                 ]
               }
             ]
@@ -7201,6 +7248,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         showToast('PDF engine (pdfmake) is still loading — please wait a second and try again.', true);
         return;
       }
+      msEnsurePdfMakeFonts();
       const btn = document.getElementById('ms-btn-dl-pdf');
       btn.disabled = true;
       btn.textContent = 'Building PDF...';
@@ -7208,7 +7256,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         const smartName = msGetFilename();
         const docDef = buildMaterialPdfDocDefinition();
         window.pdfMake.createPdf(docDef).download(smartName + '.pdf');
-        showToast(`Downloaded ${smartName}.pdf (vector text PDF)`);
+        showToast(`Downloaded ${smartName}.pdf (vector Serif PDF)`);
       } catch (err) {
         showToast((err && err.message) || 'PDF download failed.', true);
       } finally {
@@ -7222,6 +7270,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         showToast('PDF engine (pdfmake) is still loading — please wait a second and try again.', true);
         return;
       }
+      msEnsurePdfMakeFonts();
       const btn = document.getElementById('ms-btn-save-pdf');
       btn.disabled = true;
       btn.textContent = 'Building PDF...';
