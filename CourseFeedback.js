@@ -13,6 +13,8 @@ const CF_DEFAULT_CONFIG = {
   ccList: 'jack.kwok@ntk.edu.hk, cynthia.lau@ntk.edu.hk',
   feedbackLink: '',
   deadlineIso: '2026-12-23',
+  includeTable: true,
+  selectedColumns: CF_SUMMARY_HEADERS.slice(),
   subjectTemplate: '{Season} {Round} Course Feedback Request | {Course}',
   bodyTemplate: [
     'Dear {Teacher},',
@@ -26,6 +28,58 @@ const CF_DEFAULT_CONFIG = {
     'Below is the student summary for your reference. Thank you!'
   ].join('\n')
 };
+
+function getCourseFeedbackSavedDates_() {
+  const raw = PropertiesService.getUserProperties().getProperty('CF_SAVED_DATE_RANGES');
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveCourseFeedbackDateRange(payload) {
+  const startDate = String((payload && payload.startDate) || '').trim();
+  const endDate = String((payload && payload.endDate) || '').trim();
+  const monthTab = String((payload && payload.monthTab) || '').trim();
+  const season = String((payload && payload.season) || '').trim();
+  const round = String((payload && payload.round) || '').trim();
+  if (!startDate && !endDate) {
+    return { ok: true, savedDateRanges: getCourseFeedbackSavedDates_() };
+  }
+
+  const label = String((payload && payload.label) || '').trim() ||
+    ((season ? (season + (round ? ' ' + round : '') + ': ') : '') + (startDate || 'Start') + ' → ' + (endDate || 'End'));
+
+  const list = getCourseFeedbackSavedDates_();
+  const key = [monthTab, startDate, endDate].join('|');
+  const existingIdx = list.findIndex((item) => [item.monthTab || '', item.startDate || '', item.endDate || ''].join('|') === key);
+
+  const entry = {
+    id: existingIdx > -1 ? list[existingIdx].id : ('dr_' + new Date().getTime() + '_' + Math.floor(Math.random() * 1000)),
+    label: label,
+    monthTab: monthTab,
+    startDate: startDate,
+    endDate: endDate,
+    season: season,
+    round: round
+  };
+
+  if (existingIdx > -1) list.splice(existingIdx, 1);
+  list.unshift(entry);
+  const trimmed = list.slice(0, 15);
+  PropertiesService.getUserProperties().setProperty('CF_SAVED_DATE_RANGES', JSON.stringify(trimmed));
+  return { ok: true, savedDateRanges: trimmed, message: 'Memorized date range: ' + label };
+}
+
+function deleteCourseFeedbackDateRange(id) {
+  const targetId = String(id || '').trim();
+  const list = getCourseFeedbackSavedDates_().filter((item) => item.id !== targetId);
+  PropertiesService.getUserProperties().setProperty('CF_SAVED_DATE_RANGES', JSON.stringify(list));
+  return { ok: true, savedDateRanges: list, message: 'Deleted saved date range.' };
+}
 
 function getCourseFeedbackConfig() {
   const props = PropertiesService.getUserProperties();
@@ -52,21 +106,27 @@ function getCourseFeedbackConfig() {
     config: cfg,
     sentLog: sentLog,
     generatedSheets: generatedSheets,
+    savedDateRanges: getCourseFeedbackSavedDates_(),
     studentBaseUrl: props.getProperty('STUDENT_BASE_URL') || ''
   };
 }
 
 function saveCourseFeedbackConfig(payload) {
   const props = PropertiesService.getUserProperties();
+  const selCols = Array.isArray(payload.selectedColumns) && payload.selectedColumns.length > 0
+    ? payload.selectedColumns.map(String)
+    : CF_SUMMARY_HEADERS.slice();
   const nextCfg = {
     ccList: String(payload.ccList || '').trim(),
     feedbackLink: String(payload.feedbackLink || '').trim(),
     deadlineIso: String(payload.deadlineIso || CF_DEFAULT_CONFIG.deadlineIso).trim(),
+    includeTable: payload.includeTable !== false,
+    selectedColumns: selCols,
     subjectTemplate: String(payload.subjectTemplate || CF_DEFAULT_CONFIG.subjectTemplate).trim(),
     bodyTemplate: String(payload.bodyTemplate || CF_DEFAULT_CONFIG.bodyTemplate)
   };
   props.setProperty('CF_CONFIG', JSON.stringify(nextCfg));
-  return { ok: true, message: 'Course Feedback template & settings saved.' };
+  return { ok: true, config: nextCfg, message: 'Course Feedback template & settings saved.' };
 }
 
 function resetCourseFeedbackSent(seasonRoundKey) {
@@ -586,9 +646,29 @@ function sendCourseFeedbackEmails(payload) {
       return;
     }
 
-    const useHeaders = (Array.isArray(item.summaryHeaders) && item.summaryHeaders.length > 0) ? item.summaryHeaders : (item.headers || []);
-    const useRows = (Array.isArray(item.summaryRows) && item.summaryRows.length > 0) ? item.summaryRows : (item.rows || []);
-    const tableHtml = buildRdHtmlTable_(useHeaders, useRows);
+    const includeTable = payload.includeTable !== false;
+    const selectedCols = Array.isArray(payload.selectedColumns) && payload.selectedColumns.length > 0
+      ? payload.selectedColumns
+      : null;
+
+    let tableHtml = '';
+    if (includeTable) {
+      const rawHeaders = (Array.isArray(item.summaryHeaders) && item.summaryHeaders.length > 0) ? item.summaryHeaders : (item.headers || []);
+      const rawRows = (Array.isArray(item.summaryRows) && item.summaryRows.length > 0) ? item.summaryRows : (item.rows || []);
+      let useHeaders = rawHeaders;
+      let useRows = rawRows;
+      if (selectedCols && rawHeaders.length > 0) {
+        const keepIdx = [];
+        rawHeaders.forEach((h, i) => {
+          if (selectedCols.indexOf(h) > -1) keepIdx.push(i);
+        });
+        if (keepIdx.length > 0) {
+          useHeaders = keepIdx.map((i) => rawHeaders[i]);
+          useRows = rawRows.map((r) => keepIdx.map((i) => r[i]));
+        }
+      }
+      tableHtml = buildRdHtmlTable_(useHeaders, useRows);
+    }
 
     const effectiveLink = String(item.feedbackLink || defaultFeedbackLink || '').trim();
     const linkHtml = effectiveLink

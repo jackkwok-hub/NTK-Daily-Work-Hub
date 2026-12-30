@@ -51,7 +51,8 @@ const HUB_DEFAULT_TABS = [
   { id: 'vault', num: '07', label: 'Quick Links & Vault', icon: '&#128273;' },
   { id: 'materials', num: '08', label: 'Material Studio', icon: '&#128196;' },
   { id: 'explorer', num: '09', label: 'Data Explorer & Analytics', icon: '&#128269;' },
-  { id: 'timetable', num: '10', label: 'Timetable Planner', icon: '&#128197;' }
+  { id: 'timetable', num: '10', label: 'Timetable Planner', icon: '&#128197;' },
+  { id: 'recommendations', num: '11', label: 'Recommendation Lists', icon: '&#11088;' }
 ];
 
 /* ==================== SHARED UTILITIES ==================== */
@@ -106,6 +107,36 @@ function saveMaterialsFolderSetting(urlOrId) {
     folderName: folder.getName(),
     folderUrl: canonicalUrl,
     message: 'Saved Teaching Materials Root Folder: ' + folder.getName()
+  };
+}
+
+function getRecommendationsFolderUrl_() {
+  const saved = PropertiesService.getUserProperties().getProperty('HUB_RECOMMENDATIONS_FOLDER_URL');
+  return (saved && saved.trim()) ? saved.trim() : '';
+}
+
+function saveRecommendationsFolderSetting(urlOrId) {
+  const raw = String(urlOrId || '').trim();
+  if (!raw) {
+    PropertiesService.getUserProperties().deleteProperty('HUB_RECOMMENDATIONS_FOLDER_URL');
+    return {
+      ok: true,
+      folderId: '',
+      folderName: 'Auto-create "NTK Recommendation Lists"',
+      folderUrl: '',
+      message: 'Cleared custom folder (will auto-create/use "NTK Recommendation Lists" in Drive).'
+    };
+  }
+  const folderId = extractDriveFolderId_(raw);
+  const folder = DriveApp.getFolderById(folderId);
+  const canonicalUrl = folder.getUrl();
+  PropertiesService.getUserProperties().setProperty('HUB_RECOMMENDATIONS_FOLDER_URL', canonicalUrl);
+  return {
+    ok: true,
+    folderId: folderId,
+    folderName: folder.getName(),
+    folderUrl: canonicalUrl,
+    message: 'Saved Recommendation Lists Folder: ' + folder.getName()
   };
 }
 
@@ -532,6 +563,7 @@ function getHubSettings() {
     testMode: getTestMode_(),
     testEmail: HUB_TEST_EMAIL,
     materialsFolderUrl: getMaterialsFolderUrl_(),
+    recommendationsFolderUrl: getRecommendationsFolderUrl_(),
     pdfRendererUrl: pdfCfg.url,
     pdfRendererKey: pdfCfg.apiKey,
     hasPdfRendererKey: pdfCfg.hasApiKey,
