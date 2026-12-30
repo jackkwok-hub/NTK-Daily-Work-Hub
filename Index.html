@@ -1282,7 +1282,7 @@
       <div class="brand-text">
         <div class="brand-title">Daily Work Hub</div>
         <div class="brand-sub">NTK Academic Group</div>
-        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.42</div>
+        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.43</div>
       </div>
     </div>
     <nav class="nav" id="sidebarNav">
@@ -3521,18 +3521,14 @@
                 <div id="rlPrefillCriteriaBox" style="display:none; margin-top:11px; padding-top:11px; border-top:1px dashed var(--border);">
                   <div class="controls-row">
                     <div class="field" style="max-width:155px;">
-                      <label for="rlMonthSelect">Student Base Tab</label>
-                      <select id="rlMonthSelect" disabled><option value="">Connect Tab 2...</option></select>
-                    </div>
-                    <div class="field" style="max-width:150px;">
-                      <label for="rlStartDate">Start Date (opt.)</label>
+                      <label for="rlStartDate">Start Date</label>
                       <input id="rlStartDate" type="date" />
                     </div>
-                    <div class="field" style="max-width:150px;">
-                      <label for="rlEndDate">End Date (opt.)</label>
+                    <div class="field" style="max-width:155px;">
+                      <label for="rlEndDate">End Date</label>
                       <input id="rlEndDate" type="date" />
                     </div>
-                    <div class="field" style="max-width:170px;">
+                    <div class="field" style="max-width:175px;">
                       <label for="rlLessonType">Lesson Type</label>
                       <select id="rlLessonType">
                         <option value="ALL" selected>All Lessons</option>
@@ -3541,7 +3537,7 @@
                         <option value="PG">Small Group (PG)</option>
                       </select>
                     </div>
-                    <div class="field" style="flex:1; min-width:170px;">
+                    <div class="field" style="flex:1; min-width:175px;">
                       <label for="rlKeywordFilter">System / Level / Subject Keywords (opt.)</label>
                       <input id="rlKeywordFilter" type="text" placeholder="e.g. IB, IG, Chem, YCIS..." />
                     </div>
@@ -3549,7 +3545,10 @@
                       <label for="rlMinSessions">Min Sessions</label>
                       <input id="rlMinSessions" type="number" min="1" value="1" />
                     </div>
-                    <button class="btn btn-soft btn-sm" id="rlPreviewPrefillBtn" type="button" onclick="rlPreviewPrefillUi()">Preview Match Count</button>
+                    <button class="btn btn-soft btn-sm" id="rlPreviewPrefillBtn" type="button" onclick="rlPreviewPrefillUi()">Preview Match &amp; Tab</button>
+                  </div>
+                  <div style="font-size:11.5px; color:#6B7280; margin-top:6px;">
+                    Automatically scans every <code>YYYY-MM</code> tab in KLN Student Base spanned by your Start &amp; End Date (e.g. <code>2026-12-01</code> to <code>2027-01-31</code> scans both <code>2026-12</code> and <code>2027-01</code>).
                   </div>
                 </div>
               </div>
@@ -3562,6 +3561,33 @@
               <div id="rlTeacherGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:6px; max-height:170px; overflow-y:auto; padding:8px; border:1px solid var(--border); border-radius:8px; background:#fff;"></div>
 
               <div id="rlActiveSheetBanner" style="display:none; background:#ECFDF5; border:1px solid #6EE7B7; color:#065F46; padding:10px 13px; border-radius:8px; font-size:12.5px; margin-top:12px;"></div>
+            </div>
+          </section>
+
+          <!-- Teacher Tab Live Preview & Column Title Customizer -->
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Teacher Tab Preview &amp; Custom Column Titles</h2>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <label style="font-size:12px; color:#4B5563; display:inline-flex; align-items:center; gap:6px; margin:0;">
+                  Preview Teacher:
+                  <select id="rlPreviewTeacherSelect" onchange="rlRenderTabPreview()" style="padding:4px 8px; border:1px solid var(--border); border-radius:7px; font-size:12px; background:#fff; min-width:140px;"></select>
+                </label>
+                <button class="btn btn-sm" type="button" onclick="rlResetColumnHeaders()">Reset Default Titles</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div style="font-size:12px; color:#6B7280; margin-bottom:8px;">
+                Click any red column title below to rename it before generating the Google Sheet (applied to <strong>Master Summary</strong>, <strong>Completion Tracker</strong>, and every individual teacher tab). Click <strong>Save Email Defaults</strong> in the top-right to remember your custom titles.
+              </div>
+              <div class="table-wrap" style="border:1px solid var(--border); border-radius:8px; overflow-x:auto;">
+                <table style="min-width:780px; border-collapse:collapse;">
+                  <thead>
+                    <tr id="rlPreviewHeaderRow" style="background:#A60B2B;"></tr>
+                  </thead>
+                  <tbody id="rlPreviewBodyRows"></tbody>
+                </table>
+              </div>
             </div>
           </section>
 
@@ -13810,12 +13836,25 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
     }
 
     /* ==================== TAB 11 LOGIC (TEACHER RECOMMENDATION LISTS) ==================== */
+    const RL_DEFAULT_COL_HEADERS = [
+      'Teacher',
+      'Student ID',
+      'Student Name',
+      'Recommendation',
+      'Super Intensive?',
+      'Comment',
+      'ES Follow Up'
+    ];
+
     const rlState = {
       initialized: false,
       view: 'create',
       directory: [],
       sentLog: {},
       testSentMap: {},
+      columnHeaders: RL_DEFAULT_COL_HEADERS.slice(),
+      prefillSamples: {},
+      prefillCounts: {},
       selectedTeacherNames: new Set(),
       activeList: null,
       selectedDispatchTeachers: new Set(),
@@ -13824,8 +13863,8 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
     };
 
     function rlInitUi() {
-      syncRlMonthsFromEnr();
       rlRenderTeacherPicker();
+      rlRenderTabPreview();
       if (rlState.initialized) {
         if (rlState.view === 'directory') rlRenderDirectory();
         return;
@@ -13837,6 +13876,9 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
           const cfg = res.config || {};
           rlState.directory = Array.isArray(res.directory) ? res.directory : [];
           rlState.sentLog = res.sentLog || {};
+          if (Array.isArray(cfg.columnHeaders) && cfg.columnHeaders.length === RL_DEFAULT_COL_HEADERS.length) {
+            rlState.columnHeaders = cfg.columnHeaders.map((h, i) => String(h || '').trim() || RL_DEFAULT_COL_HEADERS[i]);
+          }
           document.getElementById('rlCcInput').value = cfg.ccList || '';
           if (typeof renderCcPicker === 'function') renderCcPicker('rlCcInput');
           document.getElementById('rlDeadlineInput').value = cfg.deadlineIso || '';
@@ -13848,6 +13890,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
             rlGetDirectoryTeachers().forEach((t) => rlState.selectedTeacherNames.add(t.fullName));
           }
           rlRenderTeacherPicker();
+          rlRenderTabPreview();
           rlRenderDirectory();
           if (rlState.directory.length > 0 && !rlState.activeList) {
             rlLoadListToDispatch(rlState.directory[0].id, false);
@@ -13867,12 +13910,98 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
     }
 
     function syncRlMonthsFromEnr() {
-      const sel = document.getElementById('rlMonthSelect');
-      if (!sel || !enrState || !enrState.months || enrState.months.length === 0) return;
-      const cur = sel.value;
-      sel.innerHTML = enrState.months.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
-      sel.value = enrState.months.includes(cur) ? cur : enrState.months[enrState.months.length - 1];
-      sel.disabled = false;
+      // No-op: Tab 11 now auto-resolves YYYY-MM tabs directly from Start & End Date.
+    }
+
+    function rlOnColumnHeaderEdit(idx, val) {
+      rlState.columnHeaders[idx] = String(val || '').trim() || RL_DEFAULT_COL_HEADERS[idx];
+    }
+
+    function rlResetColumnHeaders() {
+      rlState.columnHeaders = RL_DEFAULT_COL_HEADERS.slice();
+      rlRenderTabPreview();
+      showToast('Reset column titles to defaults.');
+    }
+
+    function rlRenderTabPreview() {
+      const hdrRow = document.getElementById('rlPreviewHeaderRow');
+      const bodyEl = document.getElementById('rlPreviewBodyRows');
+      const tSel = document.getElementById('rlPreviewTeacherSelect');
+      if (!hdrRow || !bodyEl) return;
+
+      const selectedTeachers = rlGetDirectoryTeachers().filter((t) => rlState.selectedTeacherNames.has(t.fullName));
+      const allPreviewTeachers = selectedTeachers.length > 0 ? selectedTeachers : rlGetDirectoryTeachers();
+      if (tSel) {
+        const curT = tSel.value;
+        tSel.innerHTML = allPreviewTeachers.map((t) => {
+          const cnt = rlState.prefillCounts[t.fullName.toLowerCase()];
+          const suffix = (document.getElementById('rlPrefillToggle')?.checked && cnt !== undefined) ? ` (${cnt} matched)` : '';
+          return `<option value="${escapeHtml(t.fullName)}" ${t.fullName === curT ? 'selected' : ''}>${escapeHtml(t.fullName)}${suffix}</option>`;
+        }).join('') || '<option value="Jack Kwok">Jack Kwok</option>';
+      }
+
+      const activeTeacher = (tSel && tSel.value) || 'Jack Kwok';
+      const prefillOn = Boolean(document.getElementById('rlPrefillToggle')?.checked);
+
+      // Render editable red header inputs
+      const colWidths = ['120px', '96px', '155px', '185px', '130px', '220px', '115px'];
+      hdrRow.innerHTML = rlState.columnHeaders.map((h, i) => `
+        <th style="background:#A60B2B; padding:6px 6px; width:${colWidths[i]}; border:1px solid #850822;">
+          <input type="text" value="${escapeHtml(h)}"
+            oninput="rlOnColumnHeaderEdit(${i}, this.value)"
+            style="width:100%; background:rgba(255,255,255,0.14); color:#fff; border:1px solid rgba(255,255,255,0.32); border-radius:5px; padding:4px 6px; font-size:12px; font-weight:700;"
+            title="Click to edit Column ${String.fromCharCode(65 + i)} title" />
+        </th>
+      `).join('');
+
+      // Build preview rows (live matched students if available, else clean sample + extra blank rows)
+      const liveStudents = prefillOn ? (rlState.prefillSamples[activeTeacher.toLowerCase()] || []) : [];
+      const rowsHtml = [];
+
+      if (prefillOn && liveStudents.length > 0) {
+        liveStudents.slice(0, 6).forEach((stu) => {
+          rowsHtml.push(`
+            <tr>
+              <td style="color:#6B7280; font-size:12px;">${escapeHtml(activeTeacher)}</td>
+              <td style="font-family:monospace; font-size:12px;">${escapeHtml(stu.studentId)}</td>
+              <td style="font-weight:600;">${escapeHtml(stu.studentName)}</td>
+              <td style="background:#FFFBEB; color:#9CA3AF; font-style:italic; font-size:11.5px;">(teacher fills)</td>
+              <td style="background:#FFFBEB; text-align:center; font-size:15px; color:#4B5563;">&#9744;</td>
+              <td style="background:#FFFBEB; color:#9CA3AF; font-style:italic; font-size:11.5px;">(teacher fills)</td>
+              <td style="background:#EFF6FF; text-align:center; font-size:15px; color:#4B5563;">&#9744;</td>
+            </tr>`);
+        });
+        if (liveStudents.length > 6) {
+          rowsHtml.push(`<tr><td colspan="7" style="text-align:center; font-size:11.5px; color:#6B7280; background:#FAFAFA;">... + ${liveStudents.length - 6} more matched student(s) for ${escapeHtml(activeTeacher)} ...</td></tr>`);
+        }
+        rowsHtml.push(`
+          <tr style="border-top:2px solid #A60B2B;">
+            <td style="color:#9CA3AF; font-size:11.5px; font-style:italic;">(auto-fills)</td>
+            <td style="color:#9CA3AF; font-size:11.5px; font-style:italic;">Extra student ID</td>
+            <td style="color:#9CA3AF; font-size:11.5px; font-style:italic;">Extra student name (30 blank rows)</td>
+            <td style="background:#FFFBEB;"></td>
+            <td style="background:#FFFBEB; text-align:center; font-size:15px; color:#4B5563;">&#9744;</td>
+            <td style="background:#FFFBEB;"></td>
+            <td style="background:#EFF6FF; text-align:center; font-size:15px; color:#4B5563;">&#9744;</td>
+          </tr>`);
+      } else {
+        const sampleRows = prefillOn
+          ? [{ id: 'S35452', name: '(Click "Preview Match & Tab" to load real students)' }]
+          : [{ id: 'S35452', name: 'Sample Student (blank template — 50 rows ready)' }, { id: '', name: '' }];
+        sampleRows.forEach((sr, idx) => {
+          rowsHtml.push(`
+            <tr>
+              <td style="color:#6B7280; font-size:12px;">${idx === 0 ? escapeHtml(activeTeacher) : '<span style="color:#9CA3AF;font-style:italic;">(auto-fills)</span>'}</td>
+              <td style="font-family:monospace; font-size:12px; color:#6B7280;">${escapeHtml(sr.id)}</td>
+              <td style="font-size:12px; color:#6B7280;">${escapeHtml(sr.name)}</td>
+              <td style="background:#FFFBEB; color:#9CA3AF; font-style:italic; font-size:11.5px;">${idx === 0 ? 'e.g. IG2 Chem' : ''}</td>
+              <td style="background:#FFFBEB; text-align:center; font-size:15px; color:#4B5563;">&#9744;</td>
+              <td style="background:#FFFBEB; color:#9CA3AF; font-style:italic; font-size:11.5px;">${idx === 0 ? 'e.g. mock is coming' : ''}</td>
+              <td style="background:#EFF6FF; text-align:center; font-size:15px; color:#4B5563;">&#9744;</td>
+            </tr>`);
+        });
+      }
+      bodyEl.innerHTML = rowsHtml.join('');
     }
 
     function rlGetDirectoryTeachers() {
@@ -13931,16 +14060,15 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       const badge = document.getElementById('rlPrefillPreviewBadge');
       if (badge) {
         badge.textContent = on
-          ? 'Pre-fill ON — choose Student Base criteria below (plus 30 extra blank rows per teacher)'
+          ? 'Pre-fill ON — pick Start & End Date below (auto-scans all spanned YYYY-MM tabs + 30 extra blank rows)'
           : 'Default: Clean blank template (50 rows/teacher with Super Intensive & ES checkboxes)';
       }
-      if (on) syncRlMonthsFromEnr();
+      rlRenderTabPreview();
     }
 
     function rlCollectPrefillCriteria() {
       return {
         sheetUrlOrId: (typeof enrState !== 'undefined' && enrState.connectedUrl) || '',
-        monthTab: document.getElementById('rlMonthSelect')?.value || '',
         startDate: document.getElementById('rlStartDate')?.value || '',
         endDate: document.getElementById('rlEndDate')?.value || '',
         lessonType: document.getElementById('rlLessonType')?.value || 'ALL',
@@ -13951,20 +14079,27 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
 
     function rlPreviewPrefillUi() {
       const crit = rlCollectPrefillCriteria();
-      if (!crit.monthTab) { showToast('Connect KLN Student Base in Tab 02 first.', true); return; }
+      if (!crit.startDate && !crit.endDate) {
+        showToast('Please select a Start Date and/or End Date first.', true);
+        return;
+      }
       const btn = document.getElementById('rlPreviewPrefillBtn');
       btn.disabled = true; btn.textContent = 'Scanning...';
       google.script.run
         .withSuccessHandler((res) => {
-          btn.disabled = false; btn.textContent = 'Preview Match Count';
+          btn.disabled = false; btn.textContent = 'Preview Match & Tab';
+          rlState.prefillCounts = res.teacherCounts || {};
+          rlState.prefillSamples = res.sampleByTeacher || {};
+          const tabsStr = (res.scannedTabs || []).join(', ');
           const badge = document.getElementById('rlPrefillPreviewBadge');
           if (badge) {
-            badge.innerHTML = `<strong style="color:#065F46;">Matched ${res.totalMatchedStudents} student(s) across ${res.teacherMatchCount} teacher(s)</strong> (+ 30 extra blank rows/teacher)`;
+            badge.innerHTML = `<strong style="color:#065F46;">Scanned [${escapeHtml(tabsStr)}] → Matched ${res.totalMatchedStudents} student(s) across ${res.teacherMatchCount} teacher(s)</strong> (+ 30 extra blank rows/teacher)`;
           }
-          showToast(`Matched ${res.totalMatchedStudents} student(s) across ${res.teacherMatchCount} teacher(s).`);
+          rlRenderTabPreview();
+          showToast(`Scanned ${tabsStr}: matched ${res.totalMatchedStudents} student(s) across ${res.teacherMatchCount} teacher(s).`);
         })
         .withFailureHandler((err) => {
-          btn.disabled = false; btn.textContent = 'Preview Match Count';
+          btn.disabled = false; btn.textContent = 'Preview Match & Tab';
           showToast((err && err.message) || 'Preview failed.', true);
         })
         .previewRecommendationPrefill(crit);
@@ -13976,7 +14111,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       google.script.run
         .withSuccessHandler((res) => {
           btn.disabled = false; btn.textContent = 'Save Email Defaults';
-          showToast((res && res.message) || 'Saved Recommendation List email defaults.');
+          showToast((res && res.message) || 'Saved Recommendation List settings & column titles.');
         })
         .withFailureHandler((err) => {
           btn.disabled = false; btn.textContent = 'Save Email Defaults';
@@ -13985,6 +14120,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         .saveRecommendationListConfig({
           ccList: document.getElementById('rlCcInput').value,
           deadlineIso: document.getElementById('rlDeadlineInput').value,
+          columnHeaders: rlState.columnHeaders,
           subjectTemplate: document.getElementById('rlSubjectInput').value,
           bodyTemplate: document.getElementById('rlBodyInput').value
         });
@@ -14000,8 +14136,8 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
 
       const prefillEnabled = Boolean(document.getElementById('rlPrefillToggle')?.checked);
       const prefillCriteria = prefillEnabled ? rlCollectPrefillCriteria() : null;
-      if (prefillEnabled && (!prefillCriteria || !prefillCriteria.monthTab)) {
-        showToast('Select a Student Base YYYY-MM tab (or uncheck Pre-fill).', true);
+      if (prefillEnabled && (!prefillCriteria || (!prefillCriteria.startDate && !prefillCriteria.endDate))) {
+        showToast('Select a Start Date and/or End Date (or uncheck Pre-fill).', true);
         return;
       }
 
@@ -14028,6 +14164,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
           title: title,
           season: document.getElementById('rlSeasonSelect')?.value || 'General',
           teachers: chosen,
+          columnHeaders: rlState.columnHeaders,
           prefillEnabled: prefillEnabled,
           prefillCriteria: prefillCriteria
         });

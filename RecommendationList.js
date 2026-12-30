@@ -14,9 +14,20 @@ const RL_PROP_DIRECTORY = 'RL_DIRECTORY';
 const RL_PROP_SENT_LOG = 'RL_SENT_LOG';
 const RL_DEFAULT_FOLDER_NAME = 'NTK Recommendation Lists';
 
+const RL_DEFAULT_HEADERS = [
+  'Teacher',
+  'Student ID',
+  'Student Name',
+  'Recommendation',
+  'Super Intensive?',
+  'Comment',
+  'ES Follow Up'
+];
+
 const RL_DEFAULT_CONFIG = {
   ccList: 'jack.kwok@ntk.edu.hk, cynthia.lau@ntk.edu.hk, roy.leung@ntk.edu.hk, kyle.long@ntk.edu.hk, ofee.luo@ntk.edu.hk',
   deadlineIso: '',
+  columnHeaders: RL_DEFAULT_HEADERS.slice(),
   subjectTemplate: '{Title} — Teacher Recommendation Input',
   bodyTemplate: [
     'Dear {Teacher},',
@@ -30,6 +41,17 @@ const RL_DEFAULT_CONFIG = {
     'Thank you!'
   ].join('\n')
 };
+
+function rlNormalizeColumnHeaders_(arr) {
+  const out = RL_DEFAULT_HEADERS.slice();
+  if (Array.isArray(arr)) {
+    for (let i = 0; i < RL_DEFAULT_HEADERS.length; i++) {
+      const val = String(arr[i] || '').trim();
+      if (val) out[i] = val;
+    }
+  }
+  return out;
+}
 
 function rlGetConfigStore_() {
   const props = PropertiesService.getUserProperties();
@@ -109,25 +131,55 @@ function saveRecommendationListConfig(payload) {
   const nextCfg = {
     ccList: String((payload && payload.ccList) || '').trim(),
     deadlineIso: String((payload && payload.deadlineIso) || '').trim(),
+    columnHeaders: rlNormalizeColumnHeaders_(payload && payload.columnHeaders),
     subjectTemplate: String((payload && payload.subjectTemplate) || RL_DEFAULT_CONFIG.subjectTemplate).trim(),
     bodyTemplate: String((payload && payload.bodyTemplate) || RL_DEFAULT_CONFIG.bodyTemplate)
   };
   PropertiesService.getUserProperties().setProperty(RL_PROP_CONFIG, JSON.stringify(nextCfg));
-  return { ok: true, config: nextCfg, message: 'Recommendation List email template saved.' };
+  return { ok: true, config: nextCfg, message: 'Recommendation List settings & column titles saved.' };
 }
 
 /* ==================== OPTIONAL STUDENT BASE PRE-FILL SCANNER ==================== */
+
+function rlGetMonthsBetweenDates_(startIso, endIso) {
+  const s = String(startIso || '').trim();
+  const e = String(endIso || '').trim();
+  const mStart = s.match(/^(\d{4})-(\d{2})/);
+  const mEnd = e.match(/^(\d{4})-(\d{2})/);
+  if (!mStart && !mEnd) return [];
+  if (mStart && !mEnd) return [mStart[1] + '-' + mStart[2]];
+  if (!mStart && mEnd) return [mEnd[1] + '-' + mEnd[2]];
+
+  let y = parseInt(mStart[1], 10);
+  let m = parseInt(mStart[2], 10);
+  const endY = parseInt(mEnd[1], 10);
+  const endM = parseInt(mEnd[2], 10);
+  if (y > endY || (y === endY && m > endM)) {
+    throw new Error('End Date must be on or after Start Date.');
+  }
+
+  const out = [];
+  let guard = 0;
+  while ((y < endY || (y === endY && m <= endM)) && guard < 24) {
+    out.push(String(y) + '-' + String(m).padStart(2, '0'));
+    m++;
+    if (m > 12) { m = 1; y++; }
+    guard++;
+  }
+  return out;
+}
 
 function rlScanStudentsByCriteria_(criteria) {
   const props = PropertiesService.getUserProperties();
   const sheetUrlOrId = (criteria && criteria.sheetUrlOrId) || props.getProperty('STUDENT_BASE_ID');
   if (!sheetUrlOrId) throw new Error('Please connect KLN Student Base in Tab 02 first to use Student Base pre-fill.');
 
-  const monthTab = String((criteria && criteria.monthTab) || '').trim();
-  if (!monthTab) throw new Error('Please select a Student Base YYYY-MM tab for pre-fill.');
-
   const startDate = String((criteria && criteria.startDate) || '').trim();
   const endDate = String((criteria && criteria.endDate) || '').trim();
+  if (!startDate && !endDate) {
+    throw new Error('Please select a Start Date and/or End Date to scan KLN Student Base.');
+  }
+
   const lessonType = String((criteria && criteria.lessonType) || 'ALL').trim().toUpperCase();
   const keywordRaw = String((criteria && criteria.keyword) || '').trim().toLowerCase();
   const keywords = keywordRaw ? keywordRaw.split(',').map((s) => s.trim()).filter(Boolean) : [];
@@ -135,79 +187,90 @@ function rlScanStudentsByCriteria_(criteria) {
 
   const sheetId = extractStudentBaseId_(sheetUrlOrId);
   const ss = SpreadsheetApp.openById(sheetId);
-  const sheet = ss.getSheetByName(monthTab);
-  if (!sheet) throw new Error('Tab "' + monthTab + '" not found in KLN Student Base.');
-
-  const rawData = sheet.getDataRange().getDisplayValues();
-  if (rawData.length < 2) return { byTeacher: {}, totalMatchedStudents: 0 };
-
+  const candidateMonths = rlGetMonthsBetweenDates_(startDate, endDate);
   const tz = Session.getScriptTimeZone() || 'Asia/Hong_Kong';
-  const hdrs = rawData[0].map((h) => String(h || '').trim().toLowerCase());
-  const idxOf = (name) => hdrs.indexOf(name.toLowerCase());
-
-  const iSid = idxOf('Student ID');
-  const iSname = idxOf('Student Name');
-  const iDate = idxOf('Date');
-  const iSys = idxOf('System');
-  const iSubj = idxOf('Subject');
-  const iLvl = idxOf('Level');
-  const iType = idxOf('Type');
-  const iBill = idxOf('Bill Name');
-  const iTeacher = idxOf('Teacher');
-  const iSchool = idxOf('School');
-  const iGrade = idxOf('Student Grade');
-
-  if (iSname === -1 || iTeacher === -1) {
-    throw new Error('Missing required columns ("Student Name" or "Teacher") in tab "' + monthTab + '".');
-  }
 
   // teacherLower -> studentKey -> record
   const rawMap = {};
+  const scannedTabs = [];
+  const missingTabs = [];
 
-  for (let r = 1; r < rawData.length; r++) {
-    const row = rawData[r];
-    const tName = String(row[iTeacher] || '').trim();
-    const sName = String(row[iSname] || '').trim();
-    if (!tName || !sName) continue;
-
-    if (iDate > -1 && (startDate || endDate)) {
-      const dt = formatRdDate_(row[iDate], tz);
-      if (!dt) continue;
-      if (startDate && dt < startDate) continue;
-      if (endDate && dt > endDate) continue;
+  candidateMonths.forEach((monthTab) => {
+    const sheet = ss.getSheetByName(monthTab);
+    if (!sheet) {
+      missingTabs.push(monthTab);
+      return;
     }
+    scannedTabs.push(monthTab);
+    const rawData = sheet.getDataRange().getDisplayValues();
+    if (rawData.length < 2) return;
 
-    const typeStr = iType > -1 ? String(row[iType] || '').trim().toUpperCase() : '';
-    if (lessonType === 'PL' && !(typeStr.indexOf('PL') > -1 && typeStr.indexOf('CO') === -1)) continue;
-    if (lessonType === 'CO' && typeStr.indexOf('CO') === -1) continue;
-    if (lessonType === 'PG' && typeStr.indexOf('PG') === -1) continue;
+    const hdrs = rawData[0].map((h) => String(h || '').trim().toLowerCase());
+    const idxOf = (name) => hdrs.indexOf(name.toLowerCase());
 
-    const sys = iSys > -1 ? String(row[iSys] || '').trim() : '';
-    const subj = iSubj > -1 ? String(row[iSubj] || '').trim() : '';
-    const lvl = iLvl > -1 ? String(row[iLvl] || '').trim() : '';
-    const bill = iBill > -1 ? String(row[iBill] || '').trim() : '';
-    const sch = iSchool > -1 ? String(row[iSchool] || '').trim() : '';
-    const grd = iGrade > -1 ? String(row[iGrade] || '').trim() : '';
+    const iSid = idxOf('Student ID');
+    const iSname = idxOf('Student Name');
+    const iDate = idxOf('Date');
+    const iSys = idxOf('System');
+    const iSubj = idxOf('Subject');
+    const iLvl = idxOf('Level');
+    const iType = idxOf('Type');
+    const iBill = idxOf('Bill Name');
+    const iTeacher = idxOf('Teacher');
+    const iSchool = idxOf('School');
+    const iGrade = idxOf('Student Grade');
 
-    if (keywords.length > 0) {
-      const hay = [sys, subj, lvl, bill, sch, grd, sName].join(' ').toLowerCase();
-      const hit = keywords.some((kw) => hay.indexOf(kw) > -1);
-      if (!hit) continue;
+    if (iSname === -1 || iTeacher === -1) return;
+
+    for (let r = 1; r < rawData.length; r++) {
+      const row = rawData[r];
+      const tName = String(row[iTeacher] || '').trim();
+      const sName = String(row[iSname] || '').trim();
+      if (!tName || !sName) continue;
+
+      if (iDate > -1 && (startDate || endDate)) {
+        const dt = formatRdDate_(row[iDate], tz);
+        if (!dt) continue;
+        if (startDate && dt < startDate) continue;
+        if (endDate && dt > endDate) continue;
+      }
+
+      const typeStr = iType > -1 ? String(row[iType] || '').trim().toUpperCase() : '';
+      if (lessonType === 'PL' && !(typeStr.indexOf('PL') > -1 && typeStr.indexOf('CO') === -1)) continue;
+      if (lessonType === 'CO' && typeStr.indexOf('CO') === -1) continue;
+      if (lessonType === 'PG' && typeStr.indexOf('PG') === -1) continue;
+
+      const sys = iSys > -1 ? String(row[iSys] || '').trim() : '';
+      const subj = iSubj > -1 ? String(row[iSubj] || '').trim() : '';
+      const lvl = iLvl > -1 ? String(row[iLvl] || '').trim() : '';
+      const bill = iBill > -1 ? String(row[iBill] || '').trim() : '';
+      const sch = iSchool > -1 ? String(row[iSchool] || '').trim() : '';
+      const grd = iGrade > -1 ? String(row[iGrade] || '').trim() : '';
+
+      if (keywords.length > 0) {
+        const hay = [sys, subj, lvl, bill, sch, grd, sName].join(' ').toLowerCase();
+        const hit = keywords.some((kw) => hay.indexOf(kw) > -1);
+        if (!hit) continue;
+      }
+
+      const sId = iSid > -1 ? String(row[iSid] || '').trim() : '';
+      const tKey = tName.toLowerCase();
+      const sKey = (sId || sName).toLowerCase();
+
+      if (!rawMap[tKey]) rawMap[tKey] = {};
+      if (!rawMap[tKey][sKey]) {
+        rawMap[tKey][sKey] = {
+          studentId: sId,
+          studentName: sName,
+          sessions: 0
+        };
+      }
+      rawMap[tKey][sKey].sessions += 1;
     }
+  });
 
-    const sId = iSid > -1 ? String(row[iSid] || '').trim() : '';
-    const tKey = tName.toLowerCase();
-    const sKey = (sId || sName).toLowerCase();
-
-    if (!rawMap[tKey]) rawMap[tKey] = {};
-    if (!rawMap[tKey][sKey]) {
-      rawMap[tKey][sKey] = {
-        studentId: sId,
-        studentName: sName,
-        sessions: 0
-      };
-    }
-    rawMap[tKey][sKey].sessions += 1;
+  if (scannedTabs.length === 0) {
+    throw new Error('No matching YYYY-MM tabs found in KLN Student Base for ' + candidateMonths.join(', ') + '.');
   }
 
   const byTeacher = {};
@@ -221,20 +284,30 @@ function rlScanStudentsByCriteria_(criteria) {
     totalMatchedStudents += arr.length;
   });
 
-  return { byTeacher: byTeacher, totalMatchedStudents: totalMatchedStudents };
+  return {
+    byTeacher: byTeacher,
+    totalMatchedStudents: totalMatchedStudents,
+    scannedTabs: scannedTabs,
+    missingTabs: missingTabs
+  };
 }
 
 function previewRecommendationPrefill(criteria) {
   const res = rlScanStudentsByCriteria_(criteria || {});
   const teacherCounts = {};
+  const sampleByTeacher = {};
   Object.keys(res.byTeacher).forEach((tk) => {
     teacherCounts[tk] = res.byTeacher[tk].length;
+    sampleByTeacher[tk] = res.byTeacher[tk].slice(0, 15);
   });
   return {
     ok: true,
+    scannedTabs: res.scannedTabs,
+    missingTabs: res.missingTabs,
     totalMatchedStudents: res.totalMatchedStudents,
     teacherMatchCount: Object.keys(teacherCounts).filter((k) => teacherCounts[k] > 0).length,
-    teacherCounts: teacherCounts
+    teacherCounts: teacherCounts,
+    sampleByTeacher: sampleByTeacher
   };
 }
 
@@ -256,7 +329,7 @@ function generateRecommendationListSheet(payload) {
   if (prefillEnabled) {
     const scan = rlScanStudentsByCriteria_(payload.prefillCriteria || {});
     prefillMap = scan.byTeacher || {};
-    prefillSummary = 'Pre-filled from ' + String((payload.prefillCriteria && payload.prefillCriteria.monthTab) || 'Student Base') +
+    prefillSummary = 'Pre-filled from ' + (scan.scannedTabs || []).join(', ') +
       ' (' + scan.totalMatchedStudents + ' students + 30 extra blank rows/teacher)';
   }
 
@@ -279,21 +352,13 @@ function generateRecommendationListSheet(payload) {
     folderName = targetFolder.getName();
   } catch (e) {}
 
-  const headers = [
-    'Teacher',
-    'Student ID',
-    'Student Name',
-    'Recommendation',
-    'Super Intensive?',
-    'Comment',
-    'ES Follow Up'
-  ];
+  const headers = rlNormalizeColumnHeaders_(payload && payload.columnHeaders);
 
   // Tab 1: Master Summary (reuse default Sheet1)
   const masterSheet = ss.getSheets()[0];
   masterSheet.setName('Master Summary');
   masterSheet.getRange(1, 1, 1, headers.length).merge()
-    .setValue('⚠️ READ-ONLY SUMMARY: Teachers, please do NOT edit this tab. Click your own name tab at the bottom (or use the direct link in your email) to enter student recommendations & tick "Super Intensive?" — it will sync here automatically.')
+    .setValue('⚠️ READ-ONLY SUMMARY: Teachers, please do NOT edit this tab. Click your own name tab at the bottom (or use the direct link in your email) to enter student recommendations & tick "' + headers[4] + '" — it will sync here automatically.')
     .setBackground('#FFF8E1')
     .setFontColor('#78350F')
     .setFontWeight('bold')
@@ -312,8 +377,8 @@ function generateRecommendationListSheet(payload) {
   // Tab 2: Completion Tracker
   const trackerSheet = ss.insertSheet('Completion Tracker');
   const trackerHeaders = [
-    'Teacher', 'Direct Tab Link', 'Students Recommended',
-    'Super Intensive', 'ES Followed Up', 'Pending ES', 'Status'
+    headers[0], 'Direct Tab Link', 'Students Recommended',
+    headers[4], headers[6] + ' Done', 'Pending ' + headers[6], 'Status'
   ];
   trackerSheet.getRange(1, 1, 1, trackerHeaders.length)
     .setValues([trackerHeaders])
