@@ -13,19 +13,18 @@ const CF_DEFAULT_CONFIG = {
   ccList: 'jack.kwok@ntk.edu.hk, cynthia.lau@ntk.edu.hk',
   feedbackLink: '',
   deadlineIso: '2026-12-23',
-  includeTable: true,
-  selectedColumns: CF_SUMMARY_HEADERS.slice(),
-  subjectTemplate: '{Season} {Round} Course Feedback Request | {Course}',
+  includeTable: false,
+  subjectTemplate: '{Season} {Round} Course Feedback Request',
   bodyTemplate: [
     'Dear {Teacher},',
     '',
-    'Thank you for teaching {Course} during {Season} ({Round}).',
+    'Thank you for teaching during {Season} ({Round}).',
     '',
-    'Could you please share brief feedback on the students\' class performance and progress by {Deadline}?',
+    'Could you please fill in brief feedback on your students\' class performance and progress in the feedback sheet below by {Deadline}?',
     '',
     '{Link}',
     '',
-    'Below is the student summary for your reference. Thank you!'
+    'Thank you!'
   ].join('\n')
 };
 
@@ -89,6 +88,20 @@ function getCourseFeedbackConfig() {
     try { cfg = Object.assign(cfg, JSON.parse(raw)); } catch (e) {}
   }
 
+  // Auto-migrate legacy saved templates that still reference the removed email table
+  const savedBody = String(cfg.bodyTemplate || '');
+  if (
+    savedBody.indexOf('Below is the student summary for your reference') > -1 ||
+    savedBody.indexOf('Below is the lesson & student summary for your reference') > -1
+  ) {
+    cfg.subjectTemplate = CF_DEFAULT_CONFIG.subjectTemplate;
+    cfg.bodyTemplate = CF_DEFAULT_CONFIG.bodyTemplate;
+    cfg.includeTable = false;
+    props.setProperty('CF_CONFIG', JSON.stringify(cfg));
+  } else {
+    cfg.includeTable = false;
+  }
+
   let sentLog = {};
   const rawLog = props.getProperty('CF_SENT_LOG');
   if (rawLog) {
@@ -104,6 +117,8 @@ function getCourseFeedbackConfig() {
   return {
     ok: true,
     config: cfg,
+    defaultSubjectTemplate: CF_DEFAULT_CONFIG.subjectTemplate,
+    defaultBodyTemplate: CF_DEFAULT_CONFIG.bodyTemplate,
     sentLog: sentLog,
     generatedSheets: generatedSheets,
     savedDateRanges: getCourseFeedbackSavedDates_(),
@@ -113,15 +128,11 @@ function getCourseFeedbackConfig() {
 
 function saveCourseFeedbackConfig(payload) {
   const props = PropertiesService.getUserProperties();
-  const selCols = Array.isArray(payload.selectedColumns) && payload.selectedColumns.length > 0
-    ? payload.selectedColumns.map(String)
-    : CF_SUMMARY_HEADERS.slice();
   const nextCfg = {
     ccList: String(payload.ccList || '').trim(),
     feedbackLink: String(payload.feedbackLink || '').trim(),
     deadlineIso: String(payload.deadlineIso || CF_DEFAULT_CONFIG.deadlineIso).trim(),
-    includeTable: payload.includeTable !== false,
-    selectedColumns: selCols,
+    includeTable: false,
     subjectTemplate: String(payload.subjectTemplate || CF_DEFAULT_CONFIG.subjectTemplate).trim(),
     bodyTemplate: String(payload.bodyTemplate || CF_DEFAULT_CONFIG.bodyTemplate)
   };
@@ -155,7 +166,7 @@ function scanCourseFeedbackGroups(payload) {
   const startDate = String(payload.startDate || '').trim();
   const endDate = String(payload.endDate || '').trim();
   const lessonTypeFilter = String(payload.lessonTypeFilter || 'INTENSIVE_CO').trim().toUpperCase();
-  const groupingType = String(payload.groupingType || 'course_teacher').trim().toLowerCase();
+  const groupingType = String(payload.groupingType || 'teacher').trim().toLowerCase();
   const courseSearch = String(payload.courseSearch || '').trim().toLowerCase();
 
   if (!monthTab) throw new Error('Please select a Student Base YYYY-MM tab.');
@@ -646,30 +657,6 @@ function sendCourseFeedbackEmails(payload) {
       return;
     }
 
-    const includeTable = payload.includeTable !== false;
-    const selectedCols = Array.isArray(payload.selectedColumns) && payload.selectedColumns.length > 0
-      ? payload.selectedColumns
-      : null;
-
-    let tableHtml = '';
-    if (includeTable) {
-      const rawHeaders = (Array.isArray(item.summaryHeaders) && item.summaryHeaders.length > 0) ? item.summaryHeaders : (item.headers || []);
-      const rawRows = (Array.isArray(item.summaryRows) && item.summaryRows.length > 0) ? item.summaryRows : (item.rows || []);
-      let useHeaders = rawHeaders;
-      let useRows = rawRows;
-      if (selectedCols && rawHeaders.length > 0) {
-        const keepIdx = [];
-        rawHeaders.forEach((h, i) => {
-          if (selectedCols.indexOf(h) > -1) keepIdx.push(i);
-        });
-        if (keepIdx.length > 0) {
-          useHeaders = keepIdx.map((i) => rawHeaders[i]);
-          useRows = rawRows.map((r) => keepIdx.map((i) => r[i]));
-        }
-      }
-      tableHtml = buildRdHtmlTable_(useHeaders, useRows);
-    }
-
     const effectiveLink = String(item.feedbackLink || defaultFeedbackLink || '').trim();
     const linkHtml = effectiveLink
       ? '<a href="' + effectiveLink + '" style="color:#A60B2B; font-weight:bold;">Open Your Course Feedback Tab</a>'
@@ -686,9 +673,7 @@ function sendCourseFeedbackEmails(payload) {
       htmlBody: `
         <div style="font-family:Arial,sans-serif;color:#1f2937;line-height:1.6;font-size:13.5px;">
           <p>${bodyHtml}</p>
-          ${tableHtml}
-          <br>
-          <p style="font-size:11px;color:#6b7280;">${escapeHtmlServer_(seasonRoundKey)} | Generated: ${timestamp}</p>
+          <p style="font-size:11px;color:#6b7280;margin-top:16px;">${escapeHtmlServer_(seasonRoundKey)} | Generated: ${timestamp}</p>
         </div>`
     };
     if (ccList) mailOptions.cc = ccList;

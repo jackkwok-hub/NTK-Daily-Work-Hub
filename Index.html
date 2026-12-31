@@ -1282,7 +1282,7 @@
       <div class="brand-text">
         <div class="brand-title">Daily Work Hub</div>
         <div class="brand-sub">NTK Academic Group</div>
-        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.44</div>
+        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.45</div>
       </div>
     </div>
     <nav class="nav" id="sidebarNav">
@@ -2197,11 +2197,11 @@
                   <option value="ALL">All Lessons</option>
                 </select>
               </div>
-              <div class="field" style="max-width:175px;">
+              <div class="field" style="max-width:205px;">
                 <label for="cfGroupingSelect">Group By</label>
                 <select id="cfGroupingSelect">
-                  <option value="course_teacher" selected>Course + Teacher</option>
-                  <option value="teacher">Teacher (All Courses)</option>
+                  <option value="teacher" selected>Teacher (1 Email per Teacher)</option>
+                  <option value="course_teacher">Course + Teacher</option>
                   <option value="student_course">Student + Course</option>
                 </select>
               </div>
@@ -2252,23 +2252,6 @@
                 </label>
                 <input id="cfSubjectInput" type="text" />
               </div>
-              <div class="rd-table-opts">
-                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                  <label style="display:inline-flex; align-items:center; gap:7px; font-size:12.5px; font-weight:700; color:#18181B; cursor:pointer; margin:0;">
-                    <input type="checkbox" id="cfIncludeTableCheck" checked onchange="onCfIncludeTableChanged()" style="width:auto; margin:0;" />
-                    Include student summary table in email
-                  </label>
-                  <span id="cfColCountBadge" style="font-size:11.5px; color:#6B7280;">10 / 10 cols</span>
-                </div>
-                <details id="cfColDetails" style="margin-top:7px;">
-                  <summary style="font-size:12px; font-weight:600; color:#A60B2B; cursor:pointer; user-select:none;">Customize Table Columns</summary>
-                  <div style="display:flex; gap:6px; margin-top:7px; flex-wrap:wrap; align-items:center;">
-                    <button class="btn btn-sm" type="button" style="padding:2px 8px; font-size:11px;" onclick="cfSetColumnPreset('all')">All (10)</button>
-                    <button class="btn btn-sm" type="button" style="padding:2px 8px; font-size:11px;" onclick="cfSetColumnPreset('compact')">Compact</button>
-                  </div>
-                  <div class="rd-col-grid" id="cfColChecklist"></div>
-                </details>
-              </div>
               <div class="field" style="margin-bottom:0;">
                 <label for="cfBodyInput">
                   <span>Message Body</span>
@@ -2276,6 +2259,7 @@
                     <button class="btn btn-sm" type="button" onclick="insertToken('cfBodyInput', '{Teacher}')">+ {Teacher}</button>
                     <button class="btn btn-sm" type="button" onclick="insertToken('cfBodyInput', '{Deadline}')">+ {Deadline}</button>
                     <button class="btn btn-sm" type="button" onclick="insertToken('cfBodyInput', '{Link}')">+ {Link}</button>
+                    <button class="btn btn-soft btn-sm" type="button" onclick="resetCfDefaultText()" title="Reset Subject &amp; Message Body to clean defaults (keeps CC list)">Reset Default Text</button>
                   </span>
                 </label>
                 <textarea id="cfBodyInput" style="min-height:265px; resize:vertical;"></textarea>
@@ -4091,8 +4075,7 @@
           <div><strong>CC:</strong> <span id="cfPrevCc"></span></div>
           <div><strong>Subject:</strong> <span id="cfPrevSubject"></span></div>
         </div>
-        <div id="cfPrevBody" style="margin-bottom:12px; font-size:13.5px; line-height:1.6;"></div>
-        <div id="cfPrevTable" class="preview-table-scroll"></div>
+        <div id="cfPrevBody" style="margin-bottom:6px; font-size:13.5px; line-height:1.6;"></div>
       </div>
       <div class="modal-foot">
         <button class="btn" type="button" onclick="closeCfPreviewModal()">Close</button>
@@ -5858,26 +5841,30 @@
       Custom: ['Round 1', 'Round 2', 'Round 3', 'Round 4', 'Single Round']
     };
 
-    const CF_ALL_COLS = [
-      'Student ID', 'Student Name', 'System', 'Subject', 'Level',
-      'Course / Bill Name', 'Sessions', 'Date Range', 'School', 'Grade'
-    ];
-    const CF_COMPACT_COLS = ['Student ID', 'Student Name', 'Course / Bill Name', 'Sessions', 'Date Range'];
+    const CF_DEFAULT_SUBJECT_TEXT = '{Season} {Round} Course Feedback Request';
+    const CF_DEFAULT_BODY_TEXT = [
+      'Dear {Teacher},',
+      '',
+      'Thank you for teaching during {Season} ({Round}).',
+      '',
+      'Could you please fill in brief feedback on your students\' class performance and progress in the feedback sheet below by {Deadline}?',
+      '',
+      '{Link}',
+      '',
+      'Thank you!'
+    ].join('\n');
 
     let cfState = {
       sentLog: {},
       testSentMap: {},
       generatedSheets: {},
       savedDateRanges: [],
-      includeTable: true,
-      selectedColumns: CF_ALL_COLS.slice(),
       groups: [],
       selectedKeys: new Set()
     };
 
     window.addEventListener('DOMContentLoaded', () => {
       onCfSeasonChanged();
-      renderCfColChecklist();
       google.script.run
         .withSuccessHandler((res) => {
           if (!res) return;
@@ -5885,20 +5872,13 @@
           cfState.sentLog = res.sentLog || {};
           cfState.generatedSheets = res.generatedSheets || {};
           cfState.savedDateRanges = Array.isArray(res.savedDateRanges) ? res.savedDateRanges : [];
-          cfState.includeTable = cfg.includeTable !== false;
-          cfState.selectedColumns = (Array.isArray(cfg.selectedColumns) && cfg.selectedColumns.length > 0)
-            ? cfg.selectedColumns.slice()
-            : CF_ALL_COLS.slice();
-          const incChk = document.getElementById('cfIncludeTableCheck');
-          if (incChk) incChk.checked = cfState.includeTable;
-          renderCfColChecklist();
           renderCfSavedDatesBar();
           document.getElementById('cfCcInput').value = cfg.ccList || '';
           if (typeof renderCcPicker === 'function') renderCcPicker('cfCcInput');
           document.getElementById('cfLinkInput').value = cfg.feedbackLink || '';
           document.getElementById('cfDeadlineInput').value = cfg.deadlineIso || '';
-          document.getElementById('cfSubjectInput').value = cfg.subjectTemplate || '';
-          let bodyTpl = cfg.bodyTemplate || '';
+          document.getElementById('cfSubjectInput').value = cfg.subjectTemplate || CF_DEFAULT_SUBJECT_TEXT;
+          let bodyTpl = cfg.bodyTemplate || CF_DEFAULT_BODY_TEXT;
           if (bodyTpl.startsWith('Hi {Teacher},')) {
             bodyTpl = bodyTpl.replace(/^Hi \{Teacher\},/, 'Dear {Teacher},');
           }
@@ -6014,48 +5994,10 @@
         .deleteCourseFeedbackDateRange(id);
     }
 
-    function onCfIncludeTableChanged() {
-      const chk = document.getElementById('cfIncludeTableCheck');
-      cfState.includeTable = chk ? chk.checked : true;
-      const det = document.getElementById('cfColDetails');
-      if (det) det.style.opacity = cfState.includeTable ? '1' : '0.45';
-      updateCfColCountBadge();
-    }
-
-    function updateCfColCountBadge() {
-      const badge = document.getElementById('cfColCountBadge');
-      if (!badge) return;
-      badge.textContent = cfState.includeTable
-        ? `${cfState.selectedColumns.length} / ${CF_ALL_COLS.length} cols`
-        : 'Table hidden';
-    }
-
-    function renderCfColChecklist() {
-      const host = document.getElementById('cfColChecklist');
-      if (!host) return;
-      host.innerHTML = CF_ALL_COLS.map((col) => {
-        const chk = cfState.selectedColumns.includes(col) ? 'checked' : '';
-        const safeCol = col.replace(/'/g, "\\'");
-        return `<label><input type="checkbox" ${chk} onchange="cfToggleCol('${safeCol}', this.checked)" /> ${escapeHtml(col)}</label>`;
-      }).join('');
-      const det = document.getElementById('cfColDetails');
-      if (det) det.style.opacity = cfState.includeTable ? '1' : '0.45';
-      updateCfColCountBadge();
-    }
-
-    function cfToggleCol(col, checked) {
-      if (checked) {
-        if (!cfState.selectedColumns.includes(col)) cfState.selectedColumns.push(col);
-      } else {
-        cfState.selectedColumns = cfState.selectedColumns.filter((c) => c !== col);
-      }
-      cfState.selectedColumns = CF_ALL_COLS.filter((c) => cfState.selectedColumns.includes(c));
-      updateCfColCountBadge();
-    }
-
-    function cfSetColumnPreset(preset) {
-      cfState.selectedColumns = preset === 'compact' ? CF_COMPACT_COLS.slice() : CF_ALL_COLS.slice();
-      renderCfColChecklist();
+    function resetCfDefaultText() {
+      document.getElementById('cfSubjectInput').value = CF_DEFAULT_SUBJECT_TEXT;
+      document.getElementById('cfBodyInput').value = CF_DEFAULT_BODY_TEXT;
+      showToast('Reset Subject & Message Body to default text (CC list preserved). Click "Save Template Defaults" to persist.');
     }
 
     function clearCfDates() {
@@ -6121,8 +6063,6 @@
           ccList: document.getElementById('cfCcInput').value,
           feedbackLink: document.getElementById('cfLinkInput').value,
           deadlineIso: document.getElementById('cfDeadlineInput').value,
-          includeTable: cfState.includeTable,
-          selectedColumns: cfState.selectedColumns,
           subjectTemplate: document.getElementById('cfSubjectInput').value,
           bodyTemplate: document.getElementById('cfBodyInput').value
         });
@@ -6321,15 +6261,21 @@
         const badgeCls = testText ? 'badge-test-sent' : (isSent ? 'badge-sent' : 'badge-pending');
         const badgeLabel = testText || statusText || 'Pending';
         const stuCnt = g.uniqueStudentCount || (g.students || []).length;
+        const courseCnt = (g.courses || []).length;
         const directLink = getCfTeacherLinkForGroup(g);
         const hasGid = directLink && directLink.includes('#gid=');
+        const isTeacherMode = document.getElementById('cfGroupingSelect')?.value === 'teacher';
+        const titleLine = isTeacherMode ? g.teacherDisplay : g.courseName;
+        const metaLine = isTeacherMode
+          ? `${courseCnt} course${courseCnt === 1 ? '' : 's'} · ${stuCnt} student${stuCnt === 1 ? '' : 's'} · ${g.rowCount} session(s)`
+          : `${stuCnt} unique student(s) · ${g.rowCount} session(s)`;
 
         return `
           <tr>
             <td><input type="checkbox" ${checked} ${g.emails.length === 0 ? 'disabled' : ''} onchange="toggleCfRow(${idx}, this.checked)" /></td>
             <td>
-              <div style="font-weight:600;">${escapeHtml(g.courseName)}</div>
-              <div style="font-size:11.5px; color:#6B7280;">${stuCnt} unique student(s) • ${g.rowCount} session(s) ${hasGid ? '• <span style="color:#047857; font-weight:600;">#gid linked</span>' : ''}</div>
+              <div style="font-weight:600;">${escapeHtml(titleLine)}</div>
+              <div style="font-size:11.5px; color:#6B7280;">${metaLine} ${hasGid ? '· <span style="color:#047857; font-weight:600;">#gid linked</span>' : ''}</div>
             </td>
             <td>
               <div style="font-size:12.5px; font-weight:600;">${escapeHtml(g.teacherDisplay)}</div>
@@ -6393,27 +6339,6 @@
         .replace(/\{Link\}/g, linkHtml)
         .replace(/\n/g, '<br>');
 
-      if (!cfState.includeTable) {
-        document.getElementById('cfPrevTable').innerHTML = '<div style="padding:10px 12px; background:#F9FAFB; border:1px dashed var(--border); border-radius:8px; font-size:12px; color:#6B7280;">Student summary table omitted (unchecked in template options).</div>';
-      } else {
-        const rawHeaders = (g.summaryHeaders && g.summaryHeaders.length > 0) ? g.summaryHeaders : (g.headers || []);
-        const rawRows = (g.summaryRows && g.summaryRows.length > 0) ? g.summaryRows : (g.rows || []);
-        const keepIdx = [];
-        rawHeaders.forEach((h, i) => {
-          if (cfState.selectedColumns.includes(h)) keepIdx.push(i);
-        });
-        const useHeaders = keepIdx.length > 0 ? keepIdx.map((i) => rawHeaders[i]) : rawHeaders;
-        const useRows = keepIdx.length > 0 ? rawRows.map((r) => keepIdx.map((i) => r[i])) : rawRows;
-
-        let tbl = '<table><thead><tr>';
-        useHeaders.forEach((h) => { tbl += `<th>${escapeHtml(h)}</th>`; });
-        tbl += '</tr></thead><tbody>';
-        useRows.forEach((r) => {
-          tbl += '<tr>' + r.map((c) => `<td>${escapeHtml(c)}</td>`).join('') + '</tr>';
-        });
-        tbl += '</tbody></table>';
-        document.getElementById('cfPrevTable').innerHTML = tbl;
-      }
       document.getElementById('cfPreviewModal').classList.add('open');
     }
 
@@ -6469,8 +6394,6 @@
           seasonRoundKey: srKey,
           ccList: document.getElementById('cfCcInput').value,
           feedbackLink: document.getElementById('cfLinkInput').value,
-          includeTable: cfState.includeTable,
-          selectedColumns: cfState.selectedColumns,
           items: items
         });
     }
