@@ -1282,7 +1282,7 @@
       <div class="brand-text">
         <div class="brand-title">Daily Work Hub</div>
         <div class="brand-sub">NTK Academic Group</div>
-        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.43</div>
+        <div class="brand-sub" id="appVersionBadge" style="color:#F3C6CF; font-weight:700; margin-top:3px;">v0.44</div>
       </div>
     </div>
     <nav class="nav" id="sidebarNav">
@@ -3698,6 +3698,7 @@
                   <option value="CNY">CNY</option>
                   <option value="Regular">Regular / General</option>
                 </select>
+                <button class="btn btn-sm" id="rlAutoSyncToggleBtn" type="button" onclick="rlToggleAutoSyncUi()" style="border-radius:999px; font-weight:700;" title="Run a single shared 10-min trigger to keep Master Summary synced across active lists">Auto-Sync Master (10m): OFF</button>
                 <button class="btn btn-sm" id="rlDirRefreshBtn" type="button" onclick="rlRefreshDirectoryUi()">Refresh from Drive</button>
               </div>
             </div>
@@ -3709,8 +3710,8 @@
                       <th style="width:135px;">Created</th>
                       <th>List Title &amp; Details</th>
                       <th style="width:95px;">Season</th>
-                      <th style="width:90px;">Teachers</th>
-                      <th style="width:270px;">Actions</th>
+                      <th style="width:85px;">Teachers</th>
+                      <th style="width:355px;">Actions</th>
                     </tr>
                   </thead>
                   <tbody id="rlDirTbody">
@@ -13849,6 +13850,7 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
     const rlState = {
       initialized: false,
       view: 'create',
+      autoSyncEnabled: false,
       directory: [],
       sentLog: {},
       testSentMap: {},
@@ -13874,8 +13876,10 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
         .withSuccessHandler((res) => {
           if (!res) return;
           const cfg = res.config || {};
+          rlState.autoSyncEnabled = Boolean(res.autoSyncEnabled);
           rlState.directory = Array.isArray(res.directory) ? res.directory : [];
           rlState.sentLog = res.sentLog || {};
+          rlRenderAutoSyncPill();
           if (Array.isArray(cfg.columnHeaders) && cfg.columnHeaders.length === RL_DEFAULT_COL_HEADERS.length) {
             rlState.columnHeaders = cfg.columnHeaders.map((h, i) => String(h || '').trim() || RL_DEFAULT_COL_HEADERS[i]);
           }
@@ -14392,23 +14396,72 @@ Always declare a positive direction ($+\\uparrow$ or $+\\rightarrow$) before sub
       tbody.innerHTML = filtered.map((r) => {
         const armed = rlState.trashArmId === r.id;
         const testTag = r.isTest ? '<span class="badge badge-test-sent" style="margin-left:6px;">[TEST]</span>' : '';
+        const syncMeta = r.lastSyncedAt
+          ? ` &middot; <span style="color:#047857; font-weight:600;">Synced: ${escapeHtml(r.lastSyncedAt)}${r.lastSyncedRowCount !== undefined ? ' (' + r.lastSyncedRowCount + ' rows)' : ''}</span>`
+          : '';
         return `
           <tr>
             <td style="font-size:12px; color:#4B5563; white-space:nowrap;">${escapeHtml(r.createdAt || '')}</td>
             <td>
               <div style="font-weight:700;">${escapeHtml(r.title)}${testTag}</div>
-              <div style="font-size:11.5px; color:#6B7280;">${escapeHtml(r.prefillSummary || '')}${r.folderName ? ' &middot; Folder: ' + escapeHtml(r.folderName) : ''}</div>
+              <div style="font-size:11.5px; color:#6B7280;">${escapeHtml(r.prefillSummary || '')}${r.folderName ? ' &middot; Folder: ' + escapeHtml(r.folderName) : ''}${syncMeta}</div>
             </td>
             <td><span class="badge" style="background:#FDF2F4; color:#A60B2B;">${escapeHtml(r.season || 'General')}</span></td>
             <td><strong>${r.teacherCount || 0}</strong></td>
             <td style="white-space:nowrap;">
               <a class="btn btn-sm" href="${escapeHtml(r.url)}" target="_blank" rel="noopener">Open &#8599;</a>
+              <button class="btn btn-sm" type="button" onclick="rlSyncMasterNowUi('${escapeHtml(r.id)}', this)" title="Sync all teacher tabs into Master Summary (preserves ES Col G & sort order)">Sync Master</button>
               <button class="btn btn-soft btn-sm" type="button" onclick="rlLoadListToDispatch('${escapeHtml(r.id)}', true)">Email</button>
               <button class="btn btn-sm" type="button" onclick="rlCopyListLink('${escapeHtml(r.url)}')">Copy</button>
               <button class="btn btn-sm" type="button" style="color:#B91C1C;" onclick="rlTrashListUi('${escapeHtml(r.id)}')">${armed ? 'Confirm?' : 'Trash'}</button>
             </td>
           </tr>`;
       }).join('');
+    }
+
+    function rlRenderAutoSyncPill() {
+      const btn = document.getElementById('rlAutoSyncToggleBtn');
+      if (!btn) return;
+      const on = Boolean(rlState.autoSyncEnabled);
+      btn.textContent = on ? 'Auto-Sync Master (10m): ON' : 'Auto-Sync Master (10m): OFF';
+      btn.style.background = on ? '#ECFDF5' : '#F3F4F6';
+      btn.style.color = on ? '#065F46' : '#4B5563';
+      btn.style.borderColor = on ? '#6EE7B7' : '#D1D5DB';
+    }
+
+    function rlToggleAutoSyncUi() {
+      const btn = document.getElementById('rlAutoSyncToggleBtn');
+      const nextState = !rlState.autoSyncEnabled;
+      if (btn) { btn.disabled = true; btn.textContent = 'Updating...'; }
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (btn) btn.disabled = false;
+          rlState.autoSyncEnabled = Boolean(res && res.enabled);
+          rlRenderAutoSyncPill();
+          showToast((res && res.message) || 'Updated Auto-Sync Master setting.');
+        })
+        .withFailureHandler((err) => {
+          if (btn) btn.disabled = false;
+          rlRenderAutoSyncPill();
+          showToast((err && err.message) || 'Could not update Auto-Sync trigger.', true);
+        })
+        .toggleRecommendationAutoSync(nextState);
+    }
+
+    function rlSyncMasterNowUi(listId, btnEl) {
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Syncing...'; }
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Sync Master'; }
+          if (res && Array.isArray(res.directory)) rlState.directory = res.directory;
+          rlRenderDirectory();
+          showToast((res && res.message) || 'Synced Master Summary!');
+        })
+        .withFailureHandler((err) => {
+          if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Sync Master'; }
+          showToast((err && err.message) || 'Master Summary sync failed.', true);
+        })
+        .syncRecommendationListMasterNow(listId);
     }
 
     function rlLoadListToDispatch(listId, switchToCreate) {
